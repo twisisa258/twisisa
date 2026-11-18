@@ -4,11 +4,15 @@ import { ExamRow } from '@/components/exames/exam-row'
 import { FaqList } from '@/components/exames/faq'
 import { JsonLd } from '@/components/json-ld'
 import { Crumbs, PublicShell } from '@/components/exames/public-shell'
+import { orFallbackAtBuild } from '@/lib/build-phase'
 import { faqHub, faqJsonLd } from '@/lib/exames-pure'
 import { findExams, listOtherCategories, listPublicInstitutions } from '@/lib/exames'
 import { SITE_URL, breadcrumbJsonLd, pageMetadata } from '@/lib/seo'
 
 export const revalidate = 3600
+
+// Sem .catch nas consultas: um erro da base de dados não pode ficar guardado durante uma hora como página «vazia».
+// Se a revalidação falhar, a Vercel continua a servir a versão anterior (e o Google nunca vê uma página sem links).
 
 export const metadata = pageMetadata({
   title: 'Exames de admissão em Moçambique: ler e baixar | Twisisa',
@@ -18,9 +22,9 @@ export const metadata = pageMetadata({
 
 export default async function ExamesPage() {
   const [institutions, recent, others] = await Promise.all([
-    listPublicInstitutions().catch(() => []),
-    findExams({ limit: 6 }).catch(() => ({ items: [], total: 0 })),
-    listOtherCategories().catch(() => []),
+    orFallbackAtBuild(listPublicInstitutions(), []),
+    orFallbackAtBuild(findExams({ limit: 6 }), { items: [], total: 0 }),
+    orFallbackAtBuild(listOtherCategories(), []),
   ])
   const faq = faqHub(institutions.map((item) => item.shortName))
   const jsonLd = {

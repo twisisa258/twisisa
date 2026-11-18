@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -13,12 +14,21 @@ import { OG_IMAGE, SITE_LOCALE, SITE_NAME, SITE_URL, breadcrumbJsonLd } from '@/
 
 export const revalidate = 3600
 
+// Sem generateStaticParams, o Next trata esta rota como dinâmica e ignora `revalidate`: cada visita (e cada passagem do Google) repetia as
+// consultas à base de dados. Devolvendo [], nada é gerado no build; cada página é gerada no primeiro pedido e guardada em cache.
+export async function generateStaticParams() {
+  return []
+}
+
 type Props = { params: Promise<{ inst: string; disc: string; id: string }> }
 
+const loadExam = cache((id: string) => getPublicExam(id))
+
+// Só «não existe» dá 404. Um erro da base de dados propaga-se: se virasse 404, ficava guardado uma hora e o Google via a página desaparecer.
 async function load(params: Props['params']) {
   const { inst, disc, id } = await params
   if (!/^[\w-]{1,100}$/.test(id)) return null
-  const exam = await getPublicExam(id).catch(() => null)
+  const exam = await loadExam(id)
   // O endereço tem de bater com o documento: evita páginas duplicadas.
   if (!exam || exam.institution.slug !== inst || exam.subject.slug !== disc) return null
   return exam
@@ -45,7 +55,7 @@ export default async function ExamPage({ params }: Props) {
   const subjectPath = `/exames/${exam.institution.slug}/${exam.subject.slug}`
   const path = `${subjectPath}/${exam.id}`
   // Outros anos da mesma disciplina e universidade (inclui este): liga as páginas entre si e ajuda quem procura outro ano.
-  const sameSubject = (await findExams({ institutionId: exam.institution.id, subjectId: exam.subject.id, limit: 12 }).catch(() => ({ items: [], total: 0 }))).items
+  const sameSubject = (await findExams({ institutionId: exam.institution.id, subjectId: exam.subject.id, limit: 12 })).items
   const examText = await getExamText(exam.id)
   const faq = faqExam({ heading: exam.heading, subject: exam.subject.name, institution: exam.institution.shortName })
   const jsonLd = {

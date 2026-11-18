@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -10,12 +11,21 @@ import { SITE_URL, breadcrumbJsonLd, pageMetadata } from '@/lib/seo'
 
 export const revalidate = 3600
 
+// Sem generateStaticParams, o Next trata esta rota como dinâmica e ignora `revalidate`: cada visita (e cada passagem do Google) repetia as
+// consultas à base de dados. Devolvendo [], nada é gerado no build; cada página é gerada no primeiro pedido e guardada em cache.
+export async function generateStaticParams() {
+  return []
+}
+
 type Props = { params: Promise<{ inst: string; ano: string }> }
 
+const loadYear = cache((inst: string, ano: string) => getYearPage(inst, Number(ano)))
+
+// Erros da base de dados propagam-se (a Vercel mantém a versão anterior); só «não existe» dá 404.
 async function load(params: Props['params']) {
   const { inst, ano } = await params
   if (!isYear(ano)) return null
-  return getYearPage(inst, Number(ano)).catch(() => null)
+  return loadYear(inst, ano)
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

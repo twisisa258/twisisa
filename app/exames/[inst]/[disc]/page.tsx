@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { cache, type CSSProperties } from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
@@ -15,11 +15,20 @@ import { SITE_URL, breadcrumbJsonLd, pageMetadata } from '@/lib/seo'
 
 export const revalidate = 3600
 
+// Sem generateStaticParams, o Next trata esta rota como dinâmica e ignora `revalidate`: cada visita (e cada passagem do Google) repetia as
+// consultas à base de dados. Devolvendo [], nada é gerado no build; cada página é gerada no primeiro pedido e guardada em cache.
+export async function generateStaticParams() {
+  return []
+}
+
 type Props = { params: Promise<{ inst: string; disc: string }> }
+
+// Uma só leitura por pedido. Erros da base de dados propagam-se (a Vercel mantém a versão anterior); só «não existe» dá 404.
+const loadSubject = cache((inst: string, disc: string) => getSubjectPage(inst, disc))
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { inst, disc } = await params
-  const page = await getSubjectPage(inst, disc).catch(() => null)
+  const page = await loadSubject(inst, disc)
   if (!page) return { title: 'Página não encontrada | Twisisa', robots: { index: false, follow: false } }
   const { institution, subject, topics, exams } = page
   return pageMetadata({
@@ -33,11 +42,11 @@ const SHOWN_YEARS = 3
 
 export default async function SubjectExamPage({ params }: Props) {
   const { inst, disc } = await params
-  const page = await getSubjectPage(inst, disc).catch(() => null)
+  const page = await loadSubject(inst, disc)
   if (!page) notFound()
   const { institution, subject, topics, exams, courses } = page
   const base = `/exames/${institution.slug}/${subject.slug}`
-  const otherSubjects = (await listPublicSubjects(institution).catch(() => [])).filter((item) => item.slug !== subject.slug)
+  const otherSubjects = (await listPublicSubjects(institution)).filter((item) => item.slug !== subject.slug)
   const groups = groupCourses(courses)
   const faq = faqSubject({ subject: subject.name, institution: institution.shortName, topics: topics.map((topic) => topic.title), examYears: exams.map((exam) => exam.year), examCount: exams.length })
   const jsonLd = {

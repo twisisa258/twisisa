@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ArrowRight, Target } from 'lucide-react'
@@ -13,10 +14,19 @@ import { SITE_URL, breadcrumbJsonLd, pageMetadata } from '@/lib/seo'
 
 export const revalidate = 3600
 
+// Sem generateStaticParams, o Next trata esta rota como dinâmica e ignora `revalidate`: cada visita (e cada passagem do Google) repetia as
+// consultas à base de dados. Devolvendo [], nada é gerado no build; cada página é gerada no primeiro pedido e guardada em cache.
+export async function generateStaticParams() {
+  return []
+}
+
 type Props = { params: Promise<{ inst: string }> }
 
+// Uma só leitura por pedido (os metadados e a página pedem a mesma coisa). Erros da base de dados propagam-se: só «não existe» dá 404.
+const loadInstitution = cache((slug: string) => getPublicInstitution(slug))
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const institution = await getPublicInstitution((await params).inst).catch(() => null)
+  const institution = await loadInstitution((await params).inst)
   if (!institution) return { title: 'Página não encontrada | Twisisa', robots: { index: false, follow: false } }
   return pageMetadata({
     title: `Exames de admissão ${institution.shortName}: disciplinas, anos e temas | Twisisa`,
@@ -27,12 +37,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function InstitutionExamsPage({ params }: Props) {
   const { inst } = await params
-  const institution = await getPublicInstitution(inst).catch(() => null)
+  const institution = await loadInstitution(inst)
   if (!institution) notFound()
   const [subjects, years, recent] = await Promise.all([
-    listPublicSubjects(institution).catch(() => []),
-    listExamYears(institution.id).catch(() => []),
-    findExams({ institutionId: institution.id, limit: 8 }).catch(() => ({ items: [], total: 0 })),
+    listPublicSubjects(institution),
+    listExamYears(institution.id),
+    findExams({ institutionId: institution.id, limit: 8 }),
   ])
   const base = `/exames/${institution.slug}`
   const faq = faqInstitution(institution, subjects.map((item) => item.name), years.map((item) => item.year))

@@ -14,6 +14,12 @@ import { OG_IMAGE, SITE_LOCALE, SITE_NAME, SITE_URL, breadcrumbJsonLd } from '@/
 // Artigos agendados passam a públicos sozinhos: a página refaz-se a cada 10 minutos.
 export const revalidate = 600
 
+// Sem generateStaticParams, o Next trata esta rota como dinâmica e ignora `revalidate`: cada visita (e cada passagem do Google) repetia as
+// consultas à base de dados. Devolvendo [], nada é gerado no build; cada página é gerada no primeiro pedido e guardada em cache.
+export async function generateStaticParams() {
+  return []
+}
+
 const load = cache(getPublishedBySlug)
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {

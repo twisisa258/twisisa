@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { removeSubscription, saveSubscription } from '@/lib/push'
+import { isAllowedPushEndpoint } from '@/lib/push-endpoint'
 
 const bad = (message: string, status = 400) => NextResponse.json({ error: message }, { status })
 
@@ -11,7 +12,7 @@ export async function POST(request: Request) {
   const endpoint = body?.endpoint
   const p256dh = body?.keys?.p256dh
   const authKey = body?.keys?.auth
-  if (typeof endpoint !== 'string' || !endpoint.startsWith('https://') || endpoint.length > 1000 || typeof p256dh !== 'string' || typeof authKey !== 'string' || p256dh.length > 200 || authKey.length > 100) return bad('Registo inválido.')
+  if (!isAllowedPushEndpoint(endpoint) || typeof p256dh !== 'string' || typeof authKey !== 'string' || p256dh.length > 200 || authKey.length > 100) return bad('Registo inválido.')
   await saveSubscription(session.user.id, { endpoint, p256dh, auth: authKey, userAgent: request.headers.get('user-agent')?.slice(0, 200) ?? null })
   return NextResponse.json({ ok: true })
 }

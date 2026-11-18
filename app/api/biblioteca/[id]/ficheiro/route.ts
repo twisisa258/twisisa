@@ -1,13 +1,11 @@
 import { headers } from 'next/headers'
 import { randomUUID } from 'node:crypto'
-import { Pool } from 'pg'
 import { auth } from '@/lib/auth'
+import { pool } from '@/lib/db'
 import { DeliveryError, fetchMaterialFile } from '@/lib/cloudinary-server'
 import { recordStudy } from '@/lib/study-days'
 
 export const dynamic = 'force-dynamic'
-
-const pool = new Pool({ connectionString: process.env.DATABASE_URL })
 
 // Pedido feito ao abrir um link (navegação): em vez de uma página de texto, volta à página de origem com ?erro=,
 // onde o modal de feedback mostra o motivo. Pedidos feitos por fetch recebem o texto, que a interface põe no modal.

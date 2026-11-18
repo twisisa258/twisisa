@@ -98,8 +98,9 @@ export async function getPublicExam(id: string) {
  * Vai no HTML da página: o Google não lê o PDF que o ecrã desenha. Sem texto aproveitável devolve [] e a página não mostra nada.
  */
 export async function getExamText(id: string): Promise<string[]> {
-  const result = await pool.query(`SELECT left(extracted_text, 40000) AS texto FROM material_imports WHERE material_id = $1 LIMIT 1`, [id]).catch(() => null)
-  const raw = result?.rows[0]?.texto
+  // Sem .catch: um erro aqui não pode virar «exame sem texto» guardado uma hora (é o texto que o Google lê).
+  const result = await pool.query(`SELECT left(extracted_text, 40000) AS texto FROM material_imports WHERE material_id = $1 LIMIT 1`, [id])
+  const raw = result.rows[0]?.texto
   return typeof raw === 'string' ? examTextParagraphs(raw) : []
 }
 
