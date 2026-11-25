@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ArrowRight, Check, ChevronDown, Flame, X, type LucideIcon } from 'lucide-react'
-import { CalendarCheck } from 'lucide-react'
+import { CalendarCheck, Compass, GraduationCap } from 'lucide-react'
+import { BotaoLink } from '@/components/ui/botao'
 import { cn } from '@/lib/utils'
 import type { DesafiosSnapshot } from '@/lib/desafios'
 import {
@@ -109,8 +110,8 @@ export function ReadinessCard({ s }: { s: DesafiosSnapshot }) {
         <h2 className="text-base font-semibold tracking-[-0.02em]">Escolhe o teu curso</h2>
         <p className="mt-1 text-sm text-texto-2">Cada curso exige provas diferentes. Com o curso escolhido, os desafios passam a treinar essas disciplinas e vês quão perto estás.</p>
         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-          <Link href="/aluno/perfil#percurso" className="btn btn-primario">Escolher curso</Link>
-          <Link href="/aluno/descobrir-curso" className="btn btn-secundario">Não sei: teste vocacional</Link>
+          <BotaoLink href="/aluno/perfil#percurso" icon={GraduationCap} className="sm:w-auto">Escolher curso</BotaoLink>
+          <BotaoLink href="/aluno/descobrir-curso" icon={Compass} variante="secundario" className="sm:w-auto">Descobre o teu curso</BotaoLink>
         </div>
       </section>
     )

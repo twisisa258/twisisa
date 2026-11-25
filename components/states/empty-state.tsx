@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { LucideIcon } from 'lucide-react'
-import { Inbox } from 'lucide-react'
+import { ArrowRight, Inbox } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export type EstadoTom = 'marca' | 'conquista' | 'ajuda' | 'assistente' | 'aviso'
@@ -12,6 +12,7 @@ export function EmptyState({
   actionLabel,
   actionHref,
   icon: Icon = Inbox,
+  actionIcon: ActionIcon = ArrowRight,
   tone = 'marca',
 }: {
   title?: string
@@ -19,6 +20,7 @@ export function EmptyState({
   actionLabel?: string
   actionHref?: string
   icon?: LucideIcon
+  actionIcon?: LucideIcon
   tone?: EstadoTom
 }) {
   return (
@@ -32,6 +34,7 @@ export function EmptyState({
       {description && <p className="mx-auto mt-1.5 max-w-[30ch] text-[14px] leading-6 text-texto-2">{description}</p>}
       {actionLabel && actionHref && (
         <Link href={actionHref} className="btn btn-aura btn-grande mt-6 px-6">
+          <ActionIcon size={18} aria-hidden />
           {actionLabel}
         </Link>
       )}

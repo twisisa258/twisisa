@@ -7,7 +7,7 @@ export const SITE_TITLE =
   'Exames Nacionais e de Admissão em Moçambique | Twisisa'
 
 export const SITE_DESCRIPTION =
-  'Lê exames de admissão anteriores, vê os temas que mais saem e treina com questões reais. Plataforma de estudos gratuita para estudantes moçambicanos.'
+  'Os exames que procuras, os exercícios de que precisas e as explicações que te faltavam. Tudo na Twisisa.'
 
 // NEXT_PUBLIC_SITE_URL > domínio oficial
 function resolveSiteUrl() {

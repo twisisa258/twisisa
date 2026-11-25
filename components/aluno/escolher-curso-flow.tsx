@@ -1,7 +1,8 @@
 'use client'
 
+import { ArrowRight, Compass } from 'lucide-react'
+import { Botao, BotaoLink } from '@/components/ui/botao'
 import { useState } from 'react'
-import Link from 'next/link'
 import { useFeedback } from '@/components/feedback-provider'
 import { Spinner } from '@/components/ui/spinner'
 import { ListaEscolha, type ItemEscolha } from '@/components/ui/lista-escolha'
@@ -64,8 +65,8 @@ export function EscolherCursoFlow({ courses, initialCourseId, initialCombos, onC
     <div className="grid gap-4">
       <p className="text-[14px] leading-5 text-texto-2">Assim treinas só as disciplinas das provas dele.</p>
       <ListaEscolha rotulo="Curso" valor={courseId} onChange={setCourseId} itens={courses} vazio="Ainda não há cursos desta instituição na plataforma." />
-      <button type="button" onClick={continuar} disabled={pending || !courseId} aria-busy={pending} className="btn btn-primario btn-grande w-full">{pending ? <><Spinner />A guardar…</> : 'Continuar'}</button>
-      {orientacaoHref && <Link href={orientacaoHref} className="btn btn-secundario w-full">Não sei: teste vocacional</Link>}
+      <Botao icon={ArrowRight} loading={pending} disabled={!courseId} onClick={continuar}>Continuar</Botao>
+      {orientacaoHref && <BotaoLink href={orientacaoHref} icon={Compass} variante="secundario">Descobre o teu curso</BotaoLink>}
     </div>
   )
 }

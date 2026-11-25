@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowRight, Check, Clock, Flame, Sparkles, X } from 'lucide-react'
+import { ArrowRight, Check, Clock, Flag, Flame, Sparkles, X } from 'lucide-react'
+import { Botao } from '@/components/ui/botao'
 import { QuestionStatement } from '@/components/simulador/question-statement'
 import { Toolbox } from '@/components/simulador/toolbox'
 import { MathText } from '@/lib/math-text'
@@ -259,13 +260,9 @@ export function SessionPlayer({ data, cues }: { data: PlayData; cues: { sound: b
           {error && <p role="alert" className="rounded-xl bg-erro-suave px-3 py-2 text-[13px] text-erro-texto">{error}</p>}
           {timeout && <p className="text-center text-[13px] text-texto-2">Sem tempo! A passar à seguinte…</p>}
           {fb ? (
-            <button type="button" disabled={finishing} onClick={() => advance(index)} className="btn btn-primario btn-grande w-full">
-              {isLast ? (finishing ? 'A calcular…' : 'Ver resultado') : <>Seguinte<ArrowRight size={18} aria-hidden /></>}
-            </button>
+            <Botao icon={isLast ? Flag : ArrowRight} loading={finishing} onClick={() => advance(index)}>{isLast ? 'Ver resultado' : 'Seguinte'}</Botao>
           ) : (
-            <button type="button" disabled={!picked || busy || finishing || timeout} onClick={() => void verify()} className="btn btn-primario btn-grande w-full">
-              {busy ? 'A verificar…' : 'Verificar'}
-            </button>
+            <Botao icon={Check} loading={busy} disabled={!picked || finishing || timeout} onClick={() => void verify()}>Verificar</Botao>
           )}
         </div>
       </footer>

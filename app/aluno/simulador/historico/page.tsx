@@ -32,7 +32,7 @@ export default async function HistoricoPage() {
             <Link href="/aluno/simulador/historico" className="mt-5 inline-flex h-11 items-center justify-center rounded-full bg-marca px-5 text-sm font-semibold text-white">Tentar de novo</Link>
           </div>
         ) : history.entries.length === 0 && history.open.length === 0 ? (
-          <EmptyState title="Ainda não tens sessões" description="Faz a tua primeira prática e os resultados ficam aqui, só para ti." actionLabel="Começar a treinar" actionHref="/aluno/simulador" />
+          <EmptyState icon={History} title="Ainda não tens sessões" description="Faz a tua primeira prática e os resultados ficam aqui, só para ti." actionLabel="Começar a treinar" actionHref="/aluno/simulador" />
         ) : (
           <>
             {totals && totals.total > 0 && (
