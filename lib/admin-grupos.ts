@@ -8,7 +8,7 @@ export const GRUPOS_ADMIN: GrupoAdmin[] = [
   { id: 'painel', titulo: null, hrefs: ['/admin'] },
   // O caminho de um exame, por ordem: carregar o PDF → o Jonas lê → rever o que falta → publicar no banco.
   { id: 'fluxo', titulo: 'Fluxo de conteúdo', descricao: 'O caminho de um exame: carregar, importar, rever e publicar.', hrefs: ['/admin/materiais', '/admin/importar', '/admin/revisao', '/admin/questoes'] },
-  { id: 'publicacao', titulo: 'Publicação', descricao: 'O que os alunos leem fora do Simulador.', hrefs: ['/admin/temas-principais', '/admin/blog', '/admin/anuncios'] },
+  { id: 'publicacao', titulo: 'Publicação', descricao: 'O que os alunos leem fora do Simulador.', hrefs: ['/admin/temas-principais', '/admin/anuncios'] },
   { id: 'catalogo', titulo: 'Catálogo', descricao: 'As instituições, os cursos, as disciplinas e a classificação.', fechado: true, hrefs: ['/admin/instituicoes', '/admin/cursos', '/admin/disciplinas', '/admin/temas', '/admin/variantes', '/admin/classificacao', '/admin/modulos'] },
   { id: 'qualidade', titulo: 'Qualidade', descricao: 'O que os alunos reportam e o que acontece na administração.', hrefs: ['/admin/reportes', '/admin/notificacoes'] },
   { id: 'sistema', titulo: 'Sistema', descricao: 'O Jonas e quem tem acesso.', hrefs: ['/admin/jonas', '/admin/equipa'] },

@@ -239,7 +239,7 @@ export default async function StudentPage({ searchParams }: { searchParams: Prom
 
               {!gate?.need && (
               <nav aria-label="Atalhos" className="grid grid-cols-3 gap-2.5">
-                <Link href="/exames" className={cn(tile, 'border border-linha bg-white text-texto')}>
+                <Link href="/biblioteca/exames" className={cn(tile, 'border border-linha bg-white text-texto')}>
                   <span className="flex size-9 items-center justify-center rounded-xl bg-marca-suave text-marca"><Ic name="book" /></span>
                   Exames
                 </Link>
@@ -247,7 +247,7 @@ export default async function StudentPage({ searchParams }: { searchParams: Prom
                   <span className="flex size-9 items-center justify-center rounded-xl bg-white/70"><Ic name="test" /></span>
                   Simulador
                 </Link>
-                <Link href="/jonas" className={cn(tile, 'bg-assistente-suave text-assistente')}>
+                <Link href="/aluno/jonas" className={cn(tile, 'bg-assistente-suave text-assistente')}>
                   <span className="flex size-9 items-center justify-center rounded-xl bg-white/70"><Ic name="spark" /></span>
                   Jonas
                 </Link>

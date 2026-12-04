@@ -9,10 +9,10 @@ import { BookOpen, Bookmark, ClipboardCheck, Flame, LayoutDashboard, Library, Se
 export const MAIN = [
   { href: '/aluno', label: 'Hoje', icon: LayoutDashboard, exact: true },
   { href: '/aluno/simulador', label: 'Treinar', icon: ClipboardCheck },
-  { href: '/exames', label: 'Exames', icon: BookOpen },
+  { href: '/biblioteca/exames', label: 'Exames', icon: BookOpen },
   { href: '/aluno/desafios', label: 'Desafios', icon: Flame },
   { href: '/aluno/ranking', label: 'Ranking', icon: Trophy },
-  { href: '/jonas', label: 'Jonas', icon: Sparkles },
+  { href: '/aluno/jonas', label: 'Jonas', icon: Sparkles },
 ] as const
 
 // O que o aluno guardou: questões para rever e materiais da Biblioteca.

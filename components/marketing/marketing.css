@@ -1,0 +1,56 @@
+.mk{--g:#12794F;--ink:#0B1712;--bg:#F6F8F6;--mu:#263B31;--ln:#C5D2CA;background:var(--bg);color:var(--ink);min-height:100vh;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color-scheme:light;overflow-x:clip}
+.mk a{color:inherit;text-decoration:none}
+.mk :focus-visible{outline:3px solid var(--g);outline-offset:3px}
+.mk ul{list-style:none;padding:0}
+.mk h1,.mk h2,.mk h3{letter-spacing:-.03em;line-height:1.12;font-weight:800}
+.mk h1{font-size:clamp(2.2rem,8vw,4.4rem)}
+.mk h2{font-size:clamp(1.7rem,4.4vw,2.6rem)}
+.mk h3{font-size:1.15rem}
+.mk-w{max-width:1120px;margin:0 auto;padding-left:22px;padding-right:22px}
+.mk-head{position:relative;z-index:20;display:flex;align-items:center;gap:16px;padding:max(14px,env(safe-area-inset-top)) 22px 14px}
+.mk-over{position:absolute;left:0;right:0;color:#fff}
+.mk-brand{display:inline-flex;align-items:center;gap:9px;font-weight:800;font-size:1.2rem}
+.mk-brand img{height:26px;width:auto}
+.mk-over .mk-brand img,.mk-foot .mk-brand img{filter:brightness(0) invert(1)}
+.mk-nav{display:none;gap:24px;margin-left:24px;font-weight:600}
+.mk-contas{display:flex;align-items:center;gap:14px;margin-left:auto;font-weight:600}
+.mk-entrar{display:none}
+.mk-burger{width:44px;height:44px;border:1px solid currentColor;border-radius:50%;background:none;color:inherit;font-size:1.3rem;cursor:pointer}
+.mk-mob{position:absolute;top:100%;left:14px;right:14px;display:grid;background:#fff;color:var(--ink);border:1px solid var(--ln);border-radius:18px;padding:8px 18px}
+.mk-mob a{padding:13px 0;font-weight:700}
+@media(min-width:860px){.mk-nav{display:flex}.mk-entrar{display:inline}.mk-burger,.mk-mob{display:none}}
+.mk .mk-btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 22px;border-radius:999px;background:var(--g);color:#fff;font-weight:700;white-space:nowrap}
+.mk .mk-btn.mk-sm{min-height:40px;padding:0 16px;font-size:.92rem}
+.mk .mk-btn.mk-ol{background:transparent;color:inherit;border:1.5px solid currentColor}
+.mk-acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.mk-hero{position:relative;min-height:92svh;display:flex;align-items:flex-end;background:#07140E;color:#fff}
+.mk-hero>img{object-fit:cover}
+.mk-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,20,14,.45),rgba(7,20,14,.35) 30%,#07140E 82%)}
+.mk-hero>div{position:relative;z-index:1;width:100%;padding-top:110px;padding-bottom:44px}
+.mk-hero h1{max-width:12em}
+.mk-hero p{margin-top:18px;font-size:1.1rem;line-height:1.6;max-width:34ch}
+.mk-sec{padding-top:72px}
+.mk-top{padding-top:44px}
+.mk-eye{color:var(--g);font-size:.82rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;margin-bottom:14px}
+.mk-lead{color:var(--mu);font-size:1.06rem;line-height:1.7;max-width:56ch;margin-top:16px}
+.mk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;margin-top:28px}
+.mk-card{display:flex;flex-direction:column;align-items:flex-start;gap:10px;background:#fff;border:1px solid var(--ln);border-radius:18px;padding:22px}
+.mk-card p{color:var(--mu);line-height:1.65}
+.mk .mk-card a{color:var(--g);font-weight:800;margin-top:auto;padding-top:8px}
+.mk-tags{display:flex;flex-wrap:wrap;gap:8px}
+.mk-tags span{background:#EAF2EC;border-radius:999px;padding:5px 11px;font-size:.8rem;font-weight:700}
+.mk-panel{background:#EAF2EC;border-radius:24px;padding:28px 22px;margin-top:28px}
+.mk-price{font-size:2.6rem;font-weight:800;letter-spacing:-.05em;margin-top:14px}
+.mk-price small{font-size:1rem;letter-spacing:0}
+.mk-faq details{border-bottom:1px solid var(--ln);padding:18px 0}
+.mk-faq summary{cursor:pointer;font-weight:700}
+.mk-faq p{margin-top:10px;color:var(--mu);line-height:1.65}
+.mk-final{padding-top:80px;text-align:center}
+.mk-final .mk-acts{justify-content:center}
+.mk-foot{margin-top:90px;padding:56px 0 32px;background:#07140E;color:#fff}
+.mk-cols{display:grid;gap:36px}
+.mk-cols nav{display:grid;gap:12px;align-content:start}
+.mk .mk-foot h2{font-size:1rem}
+.mk-cols p{margin-top:14px;line-height:1.6;max-width:28ch}
+.mk-copy{margin-top:40px;font-size:.9rem}
+@media(min-width:860px){.mk-cols{grid-template-columns:1.4fr 1fr 1fr 1fr}.mk-panel{padding:44px}.mk-hero>div{padding-bottom:10vh}}

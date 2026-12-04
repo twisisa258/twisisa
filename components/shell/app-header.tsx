@@ -16,9 +16,8 @@ import { useSession } from '@/lib/auth-client'
 // com sessão → menu (telemóvel), tema, notificações e foto; sem sessão → ligações principais, tema e conta.
 const NAV = [
   { href: '/exames', label: 'Exames' },
-  { href: '/simulado', label: 'Simulador' },
+  { href: '/modos', label: 'Modos' },
   { href: '/jonas', label: 'Jonas' },
-  { href: '/blog', label: 'Blog' },
 ] as const
 
 type Aluno = { firstName: string; image: string | null; plus?: boolean; bloco?: BlocoMenu | null }
@@ -78,7 +77,7 @@ function PublicBar({ pending }: { pending: boolean }) {
         <nav className="sh-mob" aria-label="Menu" onClick={() => setMenu(false)}>
           <Link href="/">Início</Link>
           {NAV.map((item) => <Link key={item.href} href={item.href} aria-current={on(item.href)}>{item.label}</Link>)}
-          <Link href="/planos">Planos</Link>
+          <Link href="/pro">Twisisa Pro</Link>
           <Link href="/sign-in">Entrar</Link>
         </nav>
       )}

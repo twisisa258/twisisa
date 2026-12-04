@@ -4,10 +4,10 @@ export const SITE_NAME = 'Twisisa'
 export const SITE_LOCALE = 'pt_MZ'
 
 export const SITE_TITLE =
-  'Exames Nacionais e de Admissão em Moçambique | Twisisa'
+  'Exames de Admissão UEM e UP | Twisisa'
 
 export const SITE_DESCRIPTION =
-  'Os exames que procuras, os exercícios de que precisas e as explicações que te faltavam. Tudo na Twisisa.'
+  'Prepara os exames de admissão da UEM e da UP: pratica, percebe as dificuldades e acompanha a evolução.'
 
 // NEXT_PUBLIC_SITE_URL > domínio oficial
 function resolveSiteUrl() {

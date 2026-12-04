@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation'
 import { ListOrdered } from 'lucide-react'
 import { getAdminUser } from '@/lib/admin'
 import { listAdminInstitutions, listAdminSubjects, listKeyTopics, type AdminKeyTopic, type AdminSubject } from '@/lib/exames'
-import { slugify } from '@/lib/exames-pure'
 import { AdminLoadError, AdminPage, AdminPageHeader } from '@/components/admin/page-parts'
 import { FeedbackForm } from '@/components/feedback-form'
 import { TemasAcoes } from '@/components/admin/temas-acoes'
@@ -43,7 +42,6 @@ export default async function AdminTemasPrincipaisPage({ searchParams }: { searc
 
   const published = topics.length > 0 && topics.every((item) => item.status === 'publicado')
   const byPosition = new Map(topics.map((item) => [item.position, item]))
-  const publicPath = inst && subject ? `/exames/${slugify(inst.shortName)}/${subject.slug}` : null
 
   return (
     <AdminPage>
@@ -67,7 +65,7 @@ export default async function AdminTemasPrincipaisPage({ searchParams }: { searc
       {inst && subject && (
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pb-6">
           <section className="rounded-2xl border border-[#e3e7dc] bg-white p-4 sm:p-5">
-            <p className="text-sm text-texto-2">O Jonas propõe os temas com base nos exames já importados e nos temas da disciplina. Revê o texto antes de publicar.{publicPath && published && <> Página pública: <Link href={publicPath} className="font-semibold text-marca" target="_blank">{publicPath}</Link></>}</p>
+            <p className="text-sm text-texto-2">O Jonas propõe os temas com base nos exames já importados e nos temas da disciplina. Revê o texto antes de publicar.</p>
             <div className="mt-3"><TemasAcoes institutionId={inst.id} subjectId={subject.id} total={topics.length} published={published} /></div>
           </section>
 

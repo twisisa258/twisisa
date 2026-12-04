@@ -35,8 +35,8 @@ export default async function CategoriaPage({ params, searchParams }: Props) {
       firstName={firstName}
       eyebrow="Materiais"
       title={name}
-      backHref="/exames"
-      backLabel="Exames"
+      backHref="/aluno"
+      backLabel="Painel"
     >
       <UrlFeedback />
       <Listing userId={session.user.id} basePath={`/biblioteca/${categoria}`} category={categoria} params={parsed} />

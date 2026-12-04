@@ -215,7 +215,7 @@ function RelatedView({ questionId }: { questionId: string }) {
     return (
       <div className="py-2">
         <p className="text-[14px]">Ainda não há materiais de {state.subject}.</p>
-        <a href="/exames" target="_blank" rel="noopener" className="btn btn-secundario mt-3">Ver os exames<ExternalLink size={16} aria-hidden /></a>
+        <a href="/biblioteca/exames" target="_blank" rel="noopener" className="btn btn-secundario mt-3">Ver os exames<ExternalLink size={16} aria-hidden /></a>
       </div>
     )
   }

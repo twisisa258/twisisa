@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   creator: SITE_NAME,
   publisher: SITE_NAME,
   category: 'education',
-  keywords: ['plataforma de estudos Moçambique', 'exames de admissão', 'exames de admissão UEM', 'baixar exames de admissão', 'simulado de exame de admissão', 'exames anteriores', 'estudar para o exame de admissão', 'Twisisa'],
+  keywords: ['plataforma de estudos Moçambique', 'exames de admissão', 'exames de admissão UEM', 'simulado de exame de admissão', 'exames anteriores', 'estudar para o exame de admissão', 'Twisisa'],
   formatDetection: { telephone: false, address: false, email: false },
   robots: {
     index: true,
@@ -69,7 +69,7 @@ export default function RootLayout({
         <ThemeScript />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700&display=swap" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700&display=swap" />
       </head>
       <body className="antialiased">
         <JsonLd data={siteJsonLd} />

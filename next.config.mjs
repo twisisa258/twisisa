@@ -3,6 +3,12 @@ const nextConfig = {
   async redirects() {
     return [
       // O Simulador substitui a página de simulados (que tinha um simulado de demonstração).
+      // Blog retirado; exames só com conta.
+      { source: '/blog/:path*', destination: '/', permanent: true },
+      { source: '/admin/blog/:path*', destination: '/admin', permanent: false },
+      { source: '/exames/:path+', destination: '/biblioteca/exames', permanent: false },
+      { source: '/simulado', destination: '/modos', permanent: true },
+      { source: '/planos', destination: '/pro', permanent: true },
       { source: '/aluno/simulados', destination: '/aluno/simulador', permanent: true },
       // A Comunidade e os Convites de estudante eram fictícios e foram retirados.
       { source: '/comunidade', destination: '/aluno', permanent: true },

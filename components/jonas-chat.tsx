@@ -98,7 +98,7 @@ export function JonasChat({ firstName, trackLabel, subjects, initialConversation
     if (isNew) {
       activeRef.current = id
       setActiveId(id)
-      window.history.replaceState(null, '', `/jonas?c=${encodeURIComponent(id)}`)
+      window.history.replaceState(null, '', `/aluno/jonas?c=${encodeURIComponent(id)}`)
     }
     setConversations((previous) => {
       const existing = previous.find((item) => item.id === id)
@@ -185,7 +185,7 @@ export function JonasChat({ firstName, trackLabel, subjects, initialConversation
     setInput('')
     setDrawer(false)
     stick.current = true
-    window.history.replaceState(null, '', '/jonas')
+    window.history.replaceState(null, '', '/aluno/jonas')
     textarea.current?.focus()
   }, [])
 
@@ -204,7 +204,7 @@ export function JonasChat({ firstName, trackLabel, subjects, initialConversation
       setMessages(data.messages)
       setSubjectId(data.summary.subjectId)
       stick.current = true
-      window.history.replaceState(null, '', `/jonas?c=${encodeURIComponent(id)}`)
+      window.history.replaceState(null, '', `/aluno/jonas?c=${encodeURIComponent(id)}`)
     } catch {
       setError('Não foi possível abrir a conversa. Tenta de novo.')
     } finally {

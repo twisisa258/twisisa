@@ -36,7 +36,7 @@ export default async function FavoritosPage() {
         <div className="rounded-2xl border border-linha bg-white p-6">
           <p className="text-[15px] font-medium">Ainda não guardaste nenhum material</p>
           <p className="mt-1 text-sm text-texto-2">Nos exames e materiais, toca em guardar e ele aparece aqui.</p>
-          <Link href="/exames" className="btn btn-primario mt-4">Ver os exames</Link>
+          <Link href="/biblioteca/exames" className="btn btn-primario mt-4">Ver os exames</Link>
         </div>
       ) : (
         <ul className="space-y-2">

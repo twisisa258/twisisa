@@ -11,7 +11,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/api/', '/admin/', '/aluno/', '/convite/', '/exames/*/*/temas.pdf'],
+        disallow: ['/api/', '/admin/', '/aluno/', '/convite/', '/biblioteca/'],
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,

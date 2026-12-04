@@ -1,5 +1,5 @@
 // O plano pago. Um só sítio para o preço, as operadoras e as contas de datas, usado na landing, em /planos e em /aluno/plano.
-export const PLANO = { nome: 'Twisisa Plus', precoMt: 197, diasPeriodo: 30 } as const
+export const PLANO = { nome: 'Twisisa Pro', precoMt: 248, diasPeriodo: 30 } as const
 
 // Meios de pagamento locais. Os prefixos são os dos números de cada operadora (84/85 Vodacom, 86/87 Movitel, 82/83 Tmcel).
 export const OPERADORAS = [
@@ -88,7 +88,7 @@ export function mesAno(data: Date): string {
 
 /** Só passa a `true` quando a cobrança por M-Pesa, e-Mola e mKesh funcionar. Até lá nenhuma oferta aparece (State.md, «Plano Plus»). */
 export const PAGAMENTO_ATIVO = false
-/** Primeiro mês: 197 MT com 70% de desconto (59,10 arredondado para 60). */
+/** Primeiro mês: valor promocional antigo; escondido enquanto PAGAMENTO_ATIVO for false (por rever). */
 export const PRECO_PROMO_MT = 60
 export const DESCONTO_PROMO_PCT = 70
 export const POUPA_PROMO_MT = PLANO.precoMt - PRECO_PROMO_MT

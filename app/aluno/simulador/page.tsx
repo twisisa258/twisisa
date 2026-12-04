@@ -75,7 +75,7 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Pr
         {failed || !hub ? (
           <ErrorState title="Não foi possível carregar o Simulador" description="Verifica a ligação e tenta de novo." />
         ) : total === 0 || enabled.length === 0 ? (
-          <EmptyState icon={ClipboardCheck} title="O Simulador abre em breve" description="Enquanto isso, lê os exames de anos anteriores." actionLabel="Ver os exames" actionHref="/exames" />
+          <EmptyState icon={ClipboardCheck} title="O Simulador abre em breve" description="Enquanto isso, lê os exames de anos anteriores." actionLabel="Ver os exames" actionHref="/biblioteca/exames" />
         ) : !mode || !ui || !modeMeta ? (
           <>
             {open && (

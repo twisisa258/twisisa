@@ -1,31 +1,21 @@
-import { getConversation, getStudyContext, listConversations, listStudySubjects, type ConversationSummary } from '@/lib/jonas'
-import { JonasChat } from '@/components/jonas-chat'
-import { requireStudent } from '@/lib/require-student'
+import Link from 'next/link'
+import { Cartoes, Chamada, Shell, Topo } from '@/components/marketing/shell'
+import { pageMetadata } from '@/lib/seo'
 
-export const dynamic = 'force-dynamic'
+export const metadata = pageMetadata({ title: 'Jonas, o explicador | Twisisa', description: 'O Jonas explica a matéria passo a passo durante a preparação.', path: '/jonas' })
 
-// O Jonas ocupa o ecrã todo (sem menu do estudante) para nada distrair a conversa: histórico à esquerda, chat ao centro.
-export default async function JonasPage({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
-  const session = await requireStudent('/jonas')
-  const { c } = await searchParams
-  const userId = session.user.id
-  const firstName = session.user.name.split(' ')[0]
-
-  let conversations: ConversationSummary[] = []
-  let subjects: { id: string; name: string }[] = []
-  let trackLabel: string | null = null
-  let initial: Awaited<ReturnType<typeof getConversation>> = null
-  let loadFailed = false
-  try {
-    const [list, studySubjects, context] = await Promise.all([listConversations(userId), listStudySubjects(userId), getStudyContext(userId, null, null)])
-    conversations = list
-    subjects = studySubjects
-    trackLabel = context.trackLabel
-    if (c && c.length <= 100) initial = await getConversation(userId, c)
-  } catch (error) {
-    loadFailed = true
-    console.error('[JONAS] página', error)
-  }
-
-  return <JonasChat key={initial?.summary.id ?? 'nova'} firstName={firstName} trackLabel={trackLabel} subjects={subjects} initialConversations={conversations} loadFailed={loadFailed} initialConversation={initial} />
+export default function Page() {
+  return (
+    <Shell>
+      <Topo eyebrow="Assistente de estudo" title="Conhece o Jonas.">O Jonas é o explicador do Twisisa. É um assistente de inteligência artificial e pode errar: confirma o que for importante.</Topo>
+      <section className="mk-w">
+        <Cartoes items={[
+          { title: 'Tira dúvidas', text: 'Pergunta sobre um conceito ou um exercício.' },
+          { title: 'Percebe os erros', text: 'Pede a explicação de uma questão que falhaste.' },
+          { title: 'Estuda com contexto', text: 'Escolhe a disciplina e continua conversas anteriores.' },
+        ]} />
+        <p className="mk-acts"><Link className="mk-btn" href="/aluno/jonas">Falar com o Jonas</Link></p>
+      </section>
+    </Shell>
+  )
 }

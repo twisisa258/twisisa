@@ -5,10 +5,10 @@ import { FRASE_ELIMINAR, PLANO, POUPA_PROMO_MT, PRECO_PROMO_MT, fraseConfere, mo
 const agora = new Date('2026-11-10T12:00:00Z')
 const dias = (n: number) => new Date(agora.getTime() - n * 86_400_000)
 
-test('promoção do primeiro mês: 60 MT, poupa 137 MT', () => {
+test('promoção do primeiro mês: 60 MT, poupa 188 MT', () => {
   assert.equal(PRECO_PROMO_MT, 60)
   assert.equal(POUPA_PROMO_MT, PLANO.precoMt - 60)
-  assert.equal(POUPA_PROMO_MT, 137)
+  assert.equal(POUPA_PROMO_MT, 188)
 })
 
 test('bloco do menu: ativo com Plus; A na primeira semana; B depois; nada sem pagamento', () => {

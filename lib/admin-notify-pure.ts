@@ -11,7 +11,7 @@ const ENTIDADES: Record<string, { nome: string; fem: boolean; link: string }> = 
   course: { nome: 'Curso', fem: false, link: '/admin/cursos' },
   material: { nome: 'Material', fem: false, link: '/admin/materiais' },
   module: { nome: 'Módulo', fem: false, link: '/admin/modulos' },
-  blog_post: { nome: 'Artigo', fem: false, link: '/admin/blog' },
+  blog_post: { nome: 'Artigo', fem: false, link: '/admin' },
   announcement: { nome: 'Anúncio', fem: false, link: '/admin/anuncios' },
   question_report: { nome: 'Reporte', fem: false, link: '/admin/reportes' },
   staff_invite: { nome: 'Convite', fem: false, link: '/admin/equipa' },
