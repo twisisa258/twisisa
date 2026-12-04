@@ -7,6 +7,7 @@ export default function Page() {
   return (
     <Shell>
       <Topo eyebrow="Legal" title="Acessibilidade.">Queremos que o Twisisa se leia bem no telemóvel e se use com teclado. Ainda não fizemos uma auditoria formal de acessibilidade.</Topo>
+      <div className="lp-w" style={{ paddingBottom: 40 }} />
     </Shell>
   )
 }

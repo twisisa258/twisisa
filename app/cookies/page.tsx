@@ -7,13 +7,13 @@ export default function Page() {
   return (
     <Shell>
       <Topo eyebrow="Legal" title="Cookies.">O que fica guardado no teu navegador.</Topo>
-      <section className="mk-w">
+      <div className="lp-w">
         <Cartoes items={[
-          { title: 'Sessão', text: 'Um cookie mantém a tua sessão iniciada. É necessário para usar a conta.' },
-          { title: 'Preferências', text: 'O navegador guarda escolhas como o tema e a resposta sobre cookies.' },
-          { title: 'Estatísticas', text: 'Os cookies do Google Analytics só são guardados se aceitares.', href: '/privacidade', link: 'Gerir na privacidade' },
+          { icon: 'in', title: 'Sessão', text: 'Um cookie mantém a tua sessão iniciada. É necessário para usar a conta.' },
+          { icon: 'cookie', title: 'Preferências', text: 'O navegador guarda escolhas como o tema e a resposta sobre cookies.' },
+          { icon: 'bars', title: 'Estatísticas', text: 'Os cookies do Google Analytics só são guardados se aceitares.', href: '/privacidade', link: 'Gerir na privacidade' },
         ]} />
-      </section>
+      </div>
     </Shell>
   )
 }
