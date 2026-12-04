@@ -16,15 +16,14 @@ export function LembretesSwitch({ initialOn, publicKey }: { initialOn: boolean; 
     setOcupado(true)
     setAviso(null)
     try {
+      // A permissão é pedida primeiro, ainda dentro do toque (Safari e Firefox recusam depois de uma espera).
+      const pedido = novo && suportaPush() && publicKey.trim() ? ativarPush(publicKey.trim()) : null
+      const push = pedido ? await pedido : null
       const res = await setReminders(novo)
       if (!res.ok) { setAviso(res.message); return }
       setLigado(novo)
-      if (!novo) {
-        await desativarPush()
-      } else if (suportaPush() && publicKey.trim()) {
-        const push = await ativarPush(publicKey.trim())
-        if (!push.ok && push.motivo === 'bloqueado') setAviso('As notificações do navegador estão bloqueadas. Os lembretes seguem por e-mail.')
-      }
+      if (!novo) await desativarPush()
+      else if (push && !push.ok) setAviso(`${push.mensagem} Os lembretes seguem por e-mail.`)
     } finally {
       setOcupado(false)
     }

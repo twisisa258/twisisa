@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { Bell, ChevronRight, Lock, Settings } from 'lucide-react'
 import { ProfileAccordion, type AccordionItem } from '@/components/aluno/perfil/profile-accordion'
 import { PasswordForm } from '@/components/aluno/perfil/password-form'
+import { PushCard } from '@/components/aluno/push-card'
 import { LembretesSwitch } from '@/components/aluno/lembretes-switch'
 import { EliminarConta } from '@/components/definicoes/eliminar-conta'
 import { ModoTema } from '@/components/definicoes/modo-tema'
@@ -36,7 +37,7 @@ export default async function DefinicoesPage() {
   const remindersOn = prefs ? prefs.email_enabled === true || prefs.push_enabled === true : false
 
   const items: AccordionItem[] = [
-    { id: 'lembretes', icon: <Bell />, title: 'Lembretes', summary: remindersOn ? 'Ligados' : 'Desligados', content: <LembretesSwitch initialOn={remindersOn} publicKey={process.env.VAPID_PUBLIC_KEY ?? ''} /> },
+    { id: 'lembretes', icon: <Bell />, title: 'Lembretes', summary: remindersOn ? 'Ligados' : 'Desligados', content: <div className="grid gap-3"><LembretesSwitch initialOn={remindersOn} publicKey={process.env.VAPID_PUBLIC_KEY ?? ''} /><PushCard publicKey={process.env.VAPID_PUBLIC_KEY ?? ''} sempre /></div> },
     { id: 'seguranca', icon: <Lock />, title: 'Segurança', summary: 'Palavra-passe', content: <PasswordForm /> },
   ]
 

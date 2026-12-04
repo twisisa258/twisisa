@@ -1,9 +1,10 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { Bell, CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react'
+import { Bell, CircleAlert, CircleCheck, Info, KeyRound, Send, Smartphone, Timer, TriangleAlert } from 'lucide-react'
 import { getAdminUser } from '@/lib/admin'
 import { countNotifications, listNotifications, type FiltroAvisos } from '@/lib/admin-notify'
 import { timeAgo } from '@/lib/admin-overview'
+import { diagnosticoPush } from '@/lib/push-diagnostico'
 import { AdminListPanel, AdminLoadError, AdminPage, AdminPageHeader, AdminTabs } from '@/components/admin/page-parts'
 import { MarcarLida, MarcarTodasLidas } from '@/components/admin/notificacoes-acoes'
 import { EmptyState } from '@/components/states/empty-state'
@@ -28,6 +29,11 @@ export default async function NotificacoesPage({ searchParams }: { searchParams:
     console.error('[ADMIN] Erro ao consultar as notificações', error)
   }
 
+  const push = await diagnosticoPush().catch((error) => {
+    console.error('[ADMIN] Diagnóstico do push', error)
+    return null
+  })
+
   return (
     <AdminPage>
       <AdminPageHeader
@@ -36,6 +42,21 @@ export default async function NotificacoesPage({ searchParams }: { searchParams:
         description="Tudo o que acontece na administração chega aqui."
         action={totais ? <MarcarTodasLidas desativado={totais.porLer === 0} /> : undefined}
       />
+      {push && (
+        <ul aria-label="Estado do web push" className="grid grid-cols-2 gap-2 text-sm lg:grid-cols-4">
+          {[
+            { icon: KeyRound, label: 'Chaves VAPID', valor: push.chaves ? 'Presentes' : 'Em falta' },
+            { icon: Timer, label: 'CRON_SECRET', valor: push.segredoCron ? 'Presente' : 'Em falta' },
+            { icon: Smartphone, label: 'Aparelhos', valor: `${push.aparelhos}${push.ultimoOk ? ` · último envio ${timeAgo(push.ultimoOk)}` : ''}` },
+            { icon: Send, label: 'Motor em 24 h', valor: `${push.motor24h} registos` },
+          ].map(({ icon: Icone, label, valor }) => (
+            <li key={label} className="flex items-start gap-2 rounded-xl border border-linha bg-white p-3">
+              <Icone size={17} aria-hidden="true" className="mt-0.5 shrink-0 text-marca" />
+              <span className="min-w-0"><span className="block text-xs text-texto-2">{label}</span><span className="font-semibold">{valor}</span></span>
+            </li>
+          ))}
+        </ul>
+      )}
       <AdminTabs
         label="Filtrar notificações"
         tabs={[

@@ -94,6 +94,12 @@ export async function saveSubscription(userId: string, input: { endpoint: string
   )
 }
 
+/** O aluno desligou tudo nos lembretes? Então o reenvio automático não volta a ligar. */
+export async function lembretesDesligados(userId: string) {
+  const row = (await pool.query(`SELECT email_enabled, push_enabled FROM notification_prefs WHERE user_id = $1`, [userId])).rows[0]
+  return Boolean(row && !row.email_enabled && !row.push_enabled)
+}
+
 export async function removeSubscription(userId: string, endpoint: string) {
   await pool.query(`DELETE FROM push_subscriptions WHERE user_id = $1 AND endpoint = $2`, [userId, endpoint])
   await pool.query(
