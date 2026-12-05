@@ -12,9 +12,8 @@ import { relativeTime } from '@/lib/relative-time'
 import { cn } from '@/lib/utils'
 import { AlunoAside } from '@/components/shell/aluno-aside'
 import { getBlocoPlus, hasPlus } from '@/lib/subscription'
-import { PAGAMENTO_ATIVO, mostrarCartaoOferta, mostrarFaixaOferta } from '@/lib/plano'
+import { PAGAMENTO_ATIVO, mostrarFaixaOferta } from '@/lib/plano'
 import { sugestoesPlusAtivas } from '@/lib/plano-sugestoes'
-import { SugestaoPlus } from '@/components/plano/sugestao-plus'
 import { AppHeader } from '@/components/shell/app-header'
 import { UrlFeedback } from '@/components/url-feedback'
 import { Ic } from '@/components/aluno/icons'
@@ -22,12 +21,8 @@ import { DescobreCursoCard, ProgressoPorDisciplina } from '@/components/aluno/in
 import { getInicioAluno, type ResumeItem } from '@/lib/aluno-inicio'
 import { getDesafios } from '@/lib/desafios'
 import { buildAvisos } from '@/lib/avisos'
-import { AvisoFaixa } from '@/components/aluno/aviso-faixa'
-import { Anuncios } from '@/components/anuncios/anuncios'
-import { TreinarAgora } from '@/components/aluno/treinar-agora'
 import { MODE_META, ATTEMPT_MODES } from '@/lib/simulator-shared'
 import { getAnunciosAtivos } from '@/lib/anuncios'
-import { HojeHero } from '@/components/aluno/hoje-hero'
 import { CursoGate } from '@/components/aluno/curso-gate'
 import { safeNext } from '@/lib/identity'
 import { getCourseCombos, getCourseGate } from '@/lib/combinacoes'
@@ -35,12 +30,13 @@ import { listInstitutionCourses } from '@/lib/target-course'
 import { getVisibleModules } from '@/lib/exam-modules'
 import { ORIENTACAO_HREF, ORIENTACAO_MODULE_KEY } from '@/lib/orientacao'
 import { Fechavel } from '@/components/aluno/fechavel'
-import { NovidadeModal } from '@/components/aluno/novidade-modal'
-import { InstalarBarra } from '@/components/aluno/instalar-barra'
-import { PushCard } from '@/components/aluno/push-card'
-import { NotificacoesModal } from '@/components/aluno/notificacoes-modal'
 import { ParaHoje, buildPlan } from '@/components/aluno/plano-hoje'
 import { markCounts } from '@/lib/kit'
+import { ModeTiles } from '@/components/simulador/mode-tiles'
+import { AvisoUnico, type AvisoInicio } from '@/components/aluno/inicio/aviso-unico'
+import { MetaHero, Numeros, OutrosServicos, UltimasAtividades, type Atividade } from '@/components/aluno/inicio/blocos'
+import { getHistory, getSimulatorHub } from '@/lib/simulator'
+import { PLANO, PRECO_PROMO_MT } from '@/lib/plano'
 import { requireStudent } from '@/lib/require-student'
 
 export const dynamic = 'force-dynamic'
@@ -89,7 +85,6 @@ function MaterialCard({ tone, items, emptyTitle, emptyText }: { tone: 'white' | 
   )
 }
 
-const tile = 'flex min-h-[92px] flex-col items-start justify-between rounded-2xl p-3 text-[14px] font-semibold no-underline'
 const sectionLabel = 'text-[11px] uppercase tracking-[0.12em] text-texto [font-family:inherit]'
 
 export default async function StudentPage({ searchParams }: { searchParams: Promise<{ curso?: string; next?: string }> }) {
@@ -163,12 +158,10 @@ export default async function StudentPage({ searchParams }: { searchParams: Prom
         : 'Admissão'
       : (levelLabel(track, profile?.otherLevel) ?? 'Escolher percurso')
   const week = progress.ok ? progress.value : null
-  // O cartão «Continuar» só existe quando há mesmo algo para continuar.
+  // Último material aberto: entra nas «Últimas atividades».
   const last = recent.ok ? recent.value[0] : undefined
   const inicio = await inicioPromise
-  // Ordem: orientação a meio, sessão do Simulador a meio, último material aberto.
-  const resume: ResumeItem | null =
-    (inicio?.ok ? inicio.value.resume : null) ?? (last ? { kind: 'material', title: last.title, at: last.at, href: fileHref(last.id) } : null)
+  const resume: ResumeItem | null = inicio?.ok ? inicio.value.resume : null
   const desafios = await desafiosPromise
   // Anúncios da equipa: se a consulta falhar (ou a tabela ainda não existir), a página segue sem eles.
   const anuncios = await getAnunciosAtivos(track).catch((error: unknown) => {
@@ -183,21 +176,40 @@ export default async function StudentPage({ searchParams }: { searchParams: Prom
   const plan = desafios
     ? buildPlan({ goal: desafios.goal, answered: desafios.todayAnswered, marksDue: marks?.due ?? 0, errorCount: inicio?.ok && inicio.value.practice?.showErrors ? inicio.value.practice.errorCount : 0, errorsHref: inicio?.ok && inicio.value.practice ? inicio.value.practice.errorsHref : null })
     : []
-  const avisos = desafios ? buildAvisos(desafios).slice(0, 3) : []
   const greeting = getGreeting({ name: session.user.name, userId: session.user.id, createdAt: session.user.createdAt, birthDate: profile?.birthDate ?? null, streak: desafios ? desafios.streak.current : (week?.streak ?? null) })
-  // Linha discreta com dados reais de study_days (sem cartão): «Hoje 4/10 · 3 dias seguidos». Sem dados, não aparece.
+  // Números reais do Simulador; se a consulta falhar, o bloco não aparece.
+  const scope = track ? { userId: session.user.id, track, institutionId: profile?.institutionId ?? null } : null
+  const [hub, historico] = await Promise.all([
+    scope ? getSimulatorHub(scope).catch(() => null) : null,
+    scope ? getHistory(session.user.id).catch(() => null) : null,
+  ])
+  const acertos = hub && hub.stats.answered > 0 ? Math.round((hub.stats.correct / hub.stats.answered) * 100) : null
+  const sigla = track === 'admissao' && institution.ok ? institution.value : null
+  const contexto = [sigla, desafios?.course?.name].filter(Boolean).join(' · ') || chipLabel
+  const atividades: Atividade[] = (historico?.entries ?? []).slice(0, 3).map((item) => ({ kind: 'sessao', id: item.id, mode: item.mode, subject: item.subject, total: item.total, correct: item.correct, at: new Date(item.finishedAt) }))
+  if (last) atividades.push({ kind: 'material', id: `material:${last.id}`, title: last.title, href: fileHref(last.id), at: new Date(last.at) })
+  const moduleStatus = (key: string) => {
+    const status = modulos.find((item) => item.key === key)?.status
+    return status === 'active' || status === 'soon' ? status : null
+  }
+  // Candidatos ao único aviso do Início, já por prioridade (notificações e instalar juntam-se no aparelho).
+  const avisos: AvisoInicio[] = []
+  const sessao = hub?.open[0]
+  if (sessao) avisos.push({ id: `sessao:${sessao.id}`, icon: 'sessao', title: `Sessão em curso: ${MODE_META[sessao.mode].label}`, text: `${sessao.answered} de ${sessao.total} questões`, href: `/aluno/simulador/sessao/${sessao.id}`, cta: 'Continuar' })
+  else if (resume && resume.kind !== 'material') avisos.push({ id: `retomar:${resume.href}`, icon: 'sessao', title: `Continuar: ${resume.title}`, text: `${resume.answered} de ${resume.total}`, href: resume.href, cta: 'Continuar' })
+  const comunicados = [...anuncios].sort((a, b) => Number(b.tone === 'aviso') - Number(a.tone === 'aviso'))
+  for (const item of comunicados) avisos.push({ id: `anuncio:${item.id}`, icon: item.tone === 'aviso' ? 'urgente' : 'anuncio', title: item.title, text: item.body ?? undefined, href: `/aluno/anuncios/${item.id}`, cta: 'Ver detalhes' })
+  if (track) avisos.push({ id: 'novidade:kit-v2', icon: 'novidade', title: 'Novo nas questões: o Kit de ferramentas', text: 'Dicas sem spoiler, questão parecida e estudar depois.', href: '/aluno/simulador', cta: 'Experimentar' })
+  // «Ainda não praticaste» repetia a meta do dia: fica de fora.
+  for (const item of desafios ? buildAvisos(desafios) : []) if (item.id !== 'first') avisos.push({ id: `aviso:${item.id}`, icon: 'estudo', title: item.title, text: item.text, href: item.href, cta: item.cta })
+  if (mostrarFaixaOferta({ plus, sugestoes })) avisos.push({ id: 'plus:faixa', icon: 'oferta', title: `${PLANO.nome}: 1.º mês por ${PRECO_PROMO_MT} MT`, href: '/aluno/plano', cta: 'Ver o plano' })
   const goal = profile?.dailyGoal ?? null
-  const activityParts: string[] = []
-  if (week && (goal || week.today > 0)) activityParts.push(goal ? `Hoje ${week.today}/${goal}` : `Hoje ${week.today}`)
-  if (week && week.streak >= 2) activityParts.push(`${week.streak} dias seguidos`)
-  const activity = activityParts.join(' · ')
+  const hojeFeitas = desafios ? desafios.todayAnswered : (week?.today ?? 0)
+  const activity = desafios ? `Hoje, ${hojeFeitas} de ${desafios.goal}` : week && goal ? `Hoje, ${hojeFeitas} de ${goal}` : ''
 
   return (
     <main id="conteudo" className="min-h-screen max-w-full overflow-x-hidden bg-fundo text-texto" style={{ fontFamily: "'DM Sans', system-ui, sans-serif" }}>
       <UrlFeedback />
-      <NotificacoesModal publicKey={process.env.VAPID_PUBLIC_KEY ?? ''} />
-      <InstalarBarra />
-      {track && <NovidadeModal />}
       <div className="sh-app">
         <AlunoAside firstName={firstName} image={session.user.image ?? null} plus={plus} bloco={bloco} />
         <div className="sh-main min-w-0 overflow-x-clip leading-[normal]">
@@ -208,50 +220,35 @@ export default async function StudentPage({ searchParams }: { searchParams: Prom
               <div className="flex min-h-[32px] items-center justify-between gap-2">
                 <div className="min-w-0">
                   <span className={cn('block text-[13px] font-bold leading-[16px] text-marca', activity ? 'truncate' : 'line-clamp-2')}>{greeting}</span>
-                  {activity && <span title={week ? `${week.week} questões esta semana` : undefined} className="block truncate text-[11px] leading-[14px] text-texto-2">{activity}</span>}
+                  {activity && <span className="block truncate text-[11px] leading-[14px] text-texto-2">{activity}</span>}
                 </div>
                 <Link
                   href="/aluno/percurso"
-                  aria-label={`Mudar percurso: ${chipLabel}`}
+                  aria-label={`Mudar percurso: ${contexto}`}
                   className="inline-flex h-[32px] flex-none items-center gap-[2px] rounded-[16px] bg-gradient-to-br from-marca-suave to-marca-suave pl-[12px] pr-[8px] text-[12px] font-semibold text-marca no-underline"
                 >
-                  {chipLabel}
+                  {contexto}
                   <Ic name="chev" size={14} />
                 </Link>
               </div>
-
-              <AvisoFaixa items={gate?.need ? [] : avisos} />
-              {!gate?.need && <Anuncios items={anuncios} />}
-              {!gate?.need && (mostrarCartaoOferta({ plus, sugestoes, respondidasHoje: week?.today ?? 0 }) || mostrarFaixaOferta({ plus, sugestoes })) && (
-                <SugestaoPlus comCartao={mostrarCartaoOferta({ plus, sugestoes, respondidasHoje: week?.today ?? 0 })} />
-              )}
-              {!gate?.need && <PushCard publicKey={process.env.VAPID_PUBLIC_KEY ?? ''} />}
 
               {gate?.need ? (
                 <CursoGate courses={gateCourses} initialCourseId={gate.need === 'combinacao' ? gate.courseId : null} initialCombos={gateCombos} orientacaoHref={gateOrientacao} next={next || null} forcarAbrir={Boolean(params.curso)} />
               ) : (
                 <>
-                  <HojeHero goal={desafios ? desafios.goal : null} answered={desafios ? desafios.todayAnswered : 0} resume={resume} />
+                  <AvisoUnico items={avisos} publicKey={process.env.VAPID_PUBLIC_KEY ?? ''} />
+                  {desafios && <MetaHero goal={desafios.goal} answered={desafios.todayAnswered} contexto={contexto} />}
+                  <Numeros sequencia={desafios ? desafios.streak.current : null} integrado={sigla === 'UEM'} acertos={acertos} />
+                  {modos.length > 0 && (
+                    <section aria-label="Treinar agora">
+                      <h2 className="mb-2 ml-1 text-[15px] font-bold text-texto [font-family:inherit]">Treinar agora</h2>
+                      <ModeTiles modes={modos} />
+                    </section>
+                  )}
+                  <OutrosServicos estudo={moduleStatus('estudo-tematico')} duelo={moduleStatus('modo-duelo')} />
+                  <UltimasAtividades items={atividades} historico={moduleStatus('historico') === 'active'} />
                   <ParaHoje items={plan} />
-                  <TreinarAgora modes={modos} errorCount={inicio?.ok && inicio.value.practice ? inicio.value.practice.errorCount : 0} />
                 </>
-              )}
-
-              {!gate?.need && (
-              <nav aria-label="Atalhos" className="grid grid-cols-3 gap-2.5">
-                <Link href="/biblioteca/exames" className={cn(tile, 'border border-linha bg-white text-texto')}>
-                  <span className="flex size-9 items-center justify-center rounded-xl bg-marca-suave text-marca"><Ic name="book" /></span>
-                  Exames
-                </Link>
-                <Link href={gate?.need ? '/aluno/escolher-curso?next=/aluno/simulador' : '/aluno/simulador'} className={cn(tile, 'bg-marca-suave text-marca')}>
-                  <span className="flex size-9 items-center justify-center rounded-xl bg-white/70"><Ic name="test" /></span>
-                  Simulador
-                </Link>
-                <Link href="/aluno/jonas" className={cn(tile, 'bg-assistente-suave text-assistente')}>
-                  <span className="flex size-9 items-center justify-center rounded-xl bg-white/70"><Ic name="spark" /></span>
-                  Jonas
-                </Link>
-              </nav>
               )}
             </div>
 

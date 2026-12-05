@@ -8,16 +8,17 @@ import { requireSimulatorScope } from '@/lib/simulator-scope'
 import { getSimPrefs } from '@/lib/simulator-prefs-server'
 import { sessionSize } from '@/lib/simulator-prefs'
 import { SIMULADO } from '@/lib/simulado-regras'
-import { MODE_META, ROUND_SIZE, isAttemptMode, type AttemptMode } from '@/lib/simulator-shared'
+import { ATTEMPT_MODES, MODE_META, ROUND_SIZE, isAttemptMode, type AttemptMode } from '@/lib/simulator-shared'
 import { StudentFeatureShell } from '@/components/student-feature-shell'
 import { EmptyState } from '@/components/states/empty-state'
 import { SimHeader } from '@/components/simulador/sim-header'
 import { SimTabs } from '@/components/simulador/sim-tabs'
 import { SubjectChoice } from '@/components/simulador/subject-choice'
 import { getStudentSubjectIds } from '@/lib/combinacoes'
-import { ModeCard } from '@/components/simulador/mode-card'
+import { ModeTiles } from '@/components/simulador/mode-tiles'
+import { PercursoCard } from '@/components/simulador/percurso-card'
 import { SimCrumbs } from '@/components/simulador/sim-crumbs'
-import { EM_BREVE_UI, MODO_UI } from '@/components/simulador/modos'
+import { MODO_UI } from '@/components/simulador/modos'
 import { iconeDaDisciplina } from '@/components/simulador/subject-icon'
 import { ErrorState } from '@/components/states/error-state'
 import { StartCard } from '@/components/simulador/start-actions'
@@ -37,10 +38,15 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Pr
   let modules: Awaited<ReturnType<typeof getVisibleModules>> = []
   let hub: Awaited<ReturnType<typeof getSimulatorHub>> | null = null
   let institutionName: string | null = null
+  let instituicoes: string[] = []
   let failed = false
   try {
     ;[modules, hub] = await Promise.all([getVisibleModules(track), getSimulatorHub(scope)])
-    if (track === 'admissao' && institutionId) institutionName = (await listStudentInstitutions()).find((item) => item.id === institutionId)?.shortName ?? null
+    if (track === 'admissao') {
+      const lista = await listStudentInstitutions()
+      institutionName = lista.find((item) => item.id === institutionId)?.shortName ?? null
+      instituicoes = lista.map((item) => item.shortName).filter((nome) => nome === 'UEM' || nome === 'UP')
+    }
   } catch (error) {
     failed = true
     console.error('[SIMULADOR]', error)
@@ -50,7 +56,6 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Pr
   const enabled = modules.flatMap((item) => (item.status === 'active' && MODE_BY_MODULE[item.key] ? [MODE_BY_MODULE[item.key]!] : []))
   // Sem modo escolhido mostram-se os modos. Ligações antigas só com a disciplina (?d=) assumem o primeiro modo.
   const mode: AttemptMode | null = isAttemptMode(m) && enabled.includes(m) ? m : d ? (enabled[0] ?? null) : null
-  const soon = modules.filter((item) => item.status === 'soon' && EM_BREVE_UI[item.key])
 
   // Quem escolheu curso e combinação vê só as duas disciplinas das suas provas.
   const allowed = await getStudentSubjectIds(scope.userId).catch(() => null)
@@ -79,45 +84,19 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Pr
           <EmptyState icon={ClipboardCheck} title="O Simulador abre em breve" description="Enquanto isso, lê os exames de anos anteriores." actionLabel="Ver os exames" actionHref="/biblioteca/exames" />
         ) : !mode || !ui || !modeMeta ? (
           <>
-            {open && (
-              <Link href={`/aluno/simulador/sessao/${open.id}`} className="sf-noite block p-4 text-white no-underline">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-[12px] font-medium text-white/70">Sessão em curso</p>
-                    <p className="mt-0.5 truncate text-[16px] font-semibold leading-6">{MODE_META[open.mode].label}{open.subject ? ` · ${open.subject}` : ''}</p>
-                  </div>
-                  <span aria-hidden="true" className="btn btn-aura shrink-0 px-5">Continuar</span>
-                </div>
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-white" style={{ width: `${open.total > 0 ? Math.round((open.answered / open.total) * 100) : 0}%` }} /></div>
-                <p className="num mt-1.5 text-[12px] text-white/75">{open.answered} de {open.total} questões</p>
-              </Link>
-            )}
+            <PercursoCard instituicoes={instituicoes} atual={institutionName} open={open ?? null} />
 
-            <section aria-label="Modos" className="space-y-3">
-              <h2 className="px-1 text-[13px] font-semibold text-texto-2">Como queres treinar?</h2>
-              {enabled.map((item) => {
-                const meta = MODE_META[item]
-                const { icon, tom } = MODO_UI[item]
-                const semErros = item === 'revisao' && hub.errorCount === 0
-                return (
-                  <ModeCard
-                    key={item}
-                    icon={icon}
-                    tom={tom}
-                    title={meta.label}
-                    tagline={semErros ? 'Ainda não tens erros para rever. Faz uma prática primeiro.' : meta.tagline}
-                    meta={item === 'revisao' ? (hub.errorCount > 0 ? `${count(hub.errorCount)} para rever` : undefined) : meta.meta}
-                    href={semErros ? undefined : `/aluno/simulador?m=${item}`}
-                  />
-                )
-              })}
-              {soon.map((item) => <ModeCard key={item.key} icon={EM_BREVE_UI[item.key]!.icon} tom="neutro" title={item.label} tagline={item.description} badge="Em breve" />)}
+            <section aria-label="Modos">
+              <h2 className="mb-2 ml-1 text-[15px] font-bold">Como queres praticar?</h2>
+              <ModeTiles modes={ATTEMPT_MODES.filter((item) => enabled.includes(item))} />
             </section>
 
             {modules.some((item) => item.key === 'historico' && item.status === 'active') && (
               <Link href="/aluno/simulador/historico" className="btn btn-terciario -ml-2 gap-2"><History size={16} aria-hidden="true" />Ver histórico</Link>
             )}
           </>
+        ) : mode === 'revisao' && hub.errorCount === 0 ? (
+          <EmptyState icon={ui.icon} title="Ainda não tens erros para rever" description="Faz uma prática primeiro." actionLabel="Começar prática" actionHref={enabled.includes('pratica') ? '/aluno/simulador?m=pratica' : '/aluno/simulador'} />
         ) : !chosen ? (
           <>
             <SimCrumbs backHref="/aluno/simulador" backLabel="Modos" icon={ui.icon} tom={ui.tom} title={modeMeta.label} caption={modeMeta.meta} />
