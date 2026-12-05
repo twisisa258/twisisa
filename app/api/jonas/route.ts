@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth'
 import { activeSubjectId, addMessage, checkAllowance, createConversation, deleteTrailing, getStudyContext, lastMessageRole, lastMessages, ownsConversation } from '@/lib/jonas'
 import { MAX_HISTORY_MESSAGES, MAX_MESSAGE_CHARS, buildChatSystem } from '@/lib/jonas-prompts'
 import { jsonResponse, streamReply } from '@/lib/jonas-stream'
+import { AVISO_PROVA, simuladoAberto } from '@/lib/simulado'
 import { recordStudy } from '@/lib/study-days'
 
 export const runtime = 'nodejs'
@@ -26,6 +27,7 @@ export async function POST(request: Request) {
   if (regenerate && !requestedId) return jsonResponse({ error: 'Pedido inválido.' }, 400)
 
   try {
+    if (await simuladoAberto(userId)) return jsonResponse({ error: AVISO_PROVA }, 403)
     const allowance = await checkAllowance(userId)
     if (!allowance.ok) return jsonResponse({ error: allowance.message }, 429)
 

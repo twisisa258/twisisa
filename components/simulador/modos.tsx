@@ -8,12 +8,12 @@ export type Tom = 'marca' | 'aviso' | 'assistente' | 'conquista' | 'ajuda' | 'ne
 export const MODO_UI: Record<AttemptMode, { icon: LucideIcon; tom: Tom }> = {
   pratica: { icon: Target, tom: 'marca' },
   rapido: { icon: Zap, tom: 'aviso' },
+  simulado: { icon: FileCheck2, tom: 'conquista' },
   revisao: { icon: RotateCcw, tom: 'assistente' },
 }
 
 // Módulos que o Simulador vai ter e que ainda não abriram: aparecem como «Em breve», sem ligação.
 export const EM_BREVE_UI: Partial<Record<ModuleKey, { icon: LucideIcon }>> = {
-  simulados: { icon: FileCheck2 },
   'estudo-tematico': { icon: Layers },
   'modo-duelo': { icon: Swords },
 }

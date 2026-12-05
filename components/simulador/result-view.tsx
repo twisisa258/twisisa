@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { QuestionStatement } from '@/components/simulador/question-statement'
-import { Check, ChevronDown, Clock, X } from 'lucide-react'
+import { Check, ChevronDown, Clock, EyeOff, X } from 'lucide-react'
 import { MathText, plainExcerpt } from '@/lib/math-text'
 import { ExplainButton } from '@/components/simulador/jonas-explain'
 import { MarkLater } from '@/components/simulador/mark-later'
@@ -86,9 +86,10 @@ export function ResultView({ result }: { result: Result }) {
           ))}
         </dl>
         <p className="mt-3 text-xs leading-5 text-texto-2">Nota = 20 × pontos ganhos ÷ pontos possíveis. Questões que já viste e dicas pedidas valem menos pontos.</p>
+        {result.exits > 0 && <p className="mt-3 flex items-center gap-2 text-xs text-aviso-texto"><EyeOff size={14} aria-hidden />Saíste do ecrã {result.exits} {result.exits === 1 ? 'vez' : 'vezes'} ({formatDuration(result.awaySeconds)}). A nota pode não mostrar o que sabes.</p>}
         {result.timedOut && <p className="mt-3 flex items-center gap-2 text-xs text-aviso-texto"><Clock size={14} aria-hidden />O tempo acabou e a prova foi entregue automaticamente.</p>}
         <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
-          <RestartButton mode={result.mode === 'revisao' ? 'pratica' : result.mode} subjectId={result.subjectId} variant={result.variant} topicId={result.topicId} label="Nova ronda" primary />
+          <RestartButton mode={result.mode === 'revisao' || result.mode === 'simulado' ? 'pratica' : result.mode} subjectId={result.subjectId} variant={result.variant} topicId={result.topicId} label="Nova ronda" primary />
           {wrong > 0 && <RestartButton mode="revisao" subjectId={result.subjectId} label="Rever os meus erros" />}
           <Link href="/aluno/ranking" className="inline-flex h-12 items-center justify-center rounded-full px-5 text-sm font-semibold text-marca hover:underline">Ver ranking</Link>
           <Link href="/aluno/simulador" className="inline-flex h-12 items-center justify-center rounded-full px-5 text-sm font-semibold text-texto-2 hover:text-marca">Voltar ao Simulador</Link>

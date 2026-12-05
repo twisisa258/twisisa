@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowLeft, ArrowRight, RotateCcw, Target, Timer, History } from 'lucide-react'
+import { ArrowLeft, ArrowRight, RotateCcw, Target, Timer, History, FileCheck2 } from 'lucide-react'
 import { getHistory } from '@/lib/simulator'
 import { MODE_META, formatGrade, percent, type AttemptMode } from '@/lib/simulator-shared'
 import { StudentFeatureShell } from '@/components/student-feature-shell'
@@ -9,7 +9,7 @@ import { requireStudent } from '@/lib/require-student'
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Histórico | Simulador | Twisisa' }
 
-const ICONS: Record<AttemptMode, React.ComponentType<{ size?: number; 'aria-hidden'?: boolean }>> = { pratica: Target, rapido: Timer, revisao: RotateCcw }
+const ICONS: Record<AttemptMode, React.ComponentType<{ size?: number; 'aria-hidden'?: boolean }>> = { pratica: Target, rapido: Timer, revisao: RotateCcw, simulado: FileCheck2 }
 const formatDate = (iso: string) => new Intl.DateTimeFormat('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Maputo' }).format(new Date(iso))
 
 export default async function HistoricoPage() {

@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto'
+import { AVISO_PROVA, simuladoAberto } from '@/lib/simulado'
 import { AppError } from '@/lib/action-result'
 import { pool } from '@/lib/db'
 import { askAi } from '@/lib/kit-ai'
@@ -25,6 +26,7 @@ async function owned(userId: string, attemptId: string, position: number): Promi
     )
   ).rows[0]
   if (!row) throw new AppError('Questão não encontrada. Recarrega a página.')
+  if (await simuladoAberto(userId)) throw new AppError(AVISO_PROVA)
   return { questionId: row.question_id as string, mode: row.mode as string, status: row.status as string, answered: row.answer_option_id !== null, optionOrder: row.option_order as string[] }
 }
 

@@ -3,6 +3,9 @@ import { getCourseGate, getStudentSubjectIds } from '@/lib/combinacoes'
 import { AppError } from '@/lib/action-result'
 import { pool } from '@/lib/db'
 import type { Track } from '@/lib/percurso'
+import { estadoDoPlano } from '@/lib/plano'
+import { AVISO_PROVA, simuladoAberto } from '@/lib/simulado'
+import { podeFazerSimulado, SIMULADO } from '@/lib/simulado-regras'
 import { gradeOutOf20, itemWeight, OptionShuffler, pickQuestions, type Candidate } from '@/lib/quiz-engine'
 import { PRACTICE_SIZE, QUICK_SECONDS_PER_QUESTION, QUICK_SERVER_MARGIN_SECONDS, ROUND_SIZE, TIME_GRACE_MS, type AttemptMode, type PlayData, type PlayFeedback, type PlayImage, type PlayItem } from '@/lib/simulator-shared'
 import { recordStudy } from '@/lib/study-days'
@@ -26,9 +29,42 @@ const scopeParams = (scope: StudentScope) => [scope.track, scope.track === 'admi
 
 type AttemptRow = { id: string; mode: AttemptMode; status: string; total: number; correct: number; subject_id: string | null; variant: string | null; topic_id: string | null; started_at: Date; ends_at: Date | null; finished_at: Date | null }
 
-const isOverdue = (row: Pick<AttemptRow, 'mode' | 'ends_at'>) => row.mode === 'rapido' && !!row.ends_at && Date.now() > new Date(row.ends_at).getTime() + TIME_GRACE_MS
+const isOverdue = (row: Pick<AttemptRow, 'mode' | 'ends_at'>) => (row.mode === 'rapido' || row.mode === 'simulado') && !!row.ends_at && Date.now() > new Date(row.ends_at).getTime() + TIME_GRACE_MS
+
+// Simulador: só aqui se corrige, se dão os pontos e se actualizam as estatísticas (uma única vez).
+async function finalizeSimulado(attemptId: string, status: 'concluida' | 'expirada') {
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    const claim = await client.query(`UPDATE attempts SET status = $2, finished_at = least(now(), ends_at) WHERE id = $1 AND status = 'em_curso' RETURNING user_id`, [attemptId, status])
+    if (claim.rowCount) {
+      await client.query(
+        `UPDATE attempt_items i SET is_correct = o.is_correct, points = CASE WHEN o.is_correct THEN i.weight ELSE 0 END
+         FROM question_options o WHERE i.attempt_id = $1 AND o.id = i.answer_option_id`,
+        [attemptId],
+      )
+      await client.query(
+        `INSERT INTO student_question_stats (user_id, question_id, times_shown, times_correct, times_wrong, last_result, last_shown_at, last_answered_at)
+         SELECT $2::text, question_id, 1, is_correct::int, (NOT is_correct)::int, CASE WHEN is_correct THEN 'right' ELSE 'wrong' END, now(), now()
+         FROM attempt_items WHERE attempt_id = $1 AND is_correct IS NOT NULL
+         ON CONFLICT (user_id, question_id) DO UPDATE SET times_correct = student_question_stats.times_correct + EXCLUDED.times_correct,
+           times_wrong = student_question_stats.times_wrong + EXCLUDED.times_wrong, last_result = EXCLUDED.last_result, last_answered_at = now()`,
+        [attemptId, claim.rows[0].user_id],
+      )
+      await client.query(`UPDATE attempts SET correct = (SELECT count(*) FROM attempt_items WHERE attempt_id = $1 AND is_correct) WHERE id = $1`, [attemptId])
+    }
+    await client.query('COMMIT')
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
+}
 
 async function finalize(attemptId: string, status: 'concluida' | 'expirada') {
+  const kind = (await pool.query(`SELECT mode FROM attempts WHERE id = $1`, [attemptId])).rows[0]?.mode
+  if (kind === 'simulado') return finalizeSimulado(attemptId, status)
   await pool.query(
     `UPDATE attempt_items i SET is_correct = o.is_correct FROM question_options o
      WHERE i.attempt_id = $1 AND i.is_correct IS NULL AND o.id = i.answer_option_id`,
@@ -42,7 +78,7 @@ async function finalize(attemptId: string, status: 'concluida' | 'expirada') {
 }
 
 async function closeExpired(userId: string) {
-  const open = await pool.query(`SELECT id, mode, ends_at FROM attempts WHERE user_id = $1 AND status = 'em_curso' AND mode = 'rapido'`, [userId])
+  const open = await pool.query(`SELECT id, mode, ends_at FROM attempts WHERE user_id = $1 AND status = 'em_curso' AND mode IN ('rapido','simulado')`, [userId])
   for (const row of open.rows) if (isOverdue(row)) await finalize(row.id, 'expirada')
 }
 
@@ -174,6 +210,18 @@ type PoolRow = { id: string; exam_year: number | null; topic_id: string | null; 
 export async function startAttempt(scope: StudentScope, mode: AttemptMode, subjectId: string | null, variant: string | null = null, topicId: string | null = null, options: { size?: number; quickSeconds?: number } = {}) {
   // Candidatos sem curso (ou combinação) escolhido não começam nada.
   if (scope.track === 'admissao' && (await getCourseGate(scope.userId)).need) throw new AppError('Escolhe primeiro o teu curso para começares a praticar.')
+  await closeExpired(scope.userId)
+  const prova = await simuladoAberto(scope.userId)
+  // Não há como parar nem recomeçar: voltar a «Começar» abre a mesma prova.
+  if (prova && mode === 'simulado') return prova
+  if (prova) throw new AppError(AVISO_PROVA)
+  if (mode === 'simulado') {
+    const sub = (await pool.query(`SELECT status, current_period_end FROM subscriptions WHERE user_id = $1`, [scope.userId])).rows[0]
+    const pro = estadoDoPlano(sub?.status, sub?.current_period_end ?? null) === 'ativo'
+    const feitos = (await pool.query(`SELECT count(*)::int AS n FROM attempts WHERE user_id = $1 AND mode = 'simulado' AND started_at > now() - interval '7 days'`, [scope.userId])).rows[0].n as number
+    if (!podeFazerSimulado(pro, feitos)) throw new AppError('Já fizeste o Simulador grátis desta semana. A Prática e a revisão continuam abertas.')
+    topicId = null
+  }
   const recent = await pool.query(`SELECT count(*)::int AS n FROM attempts WHERE user_id = $1 AND started_at > now() - interval '1 hour'`, [scope.userId])
   if (recent.rows[0].n >= 30) throw new AppError('Começaste muitas sessões seguidas. Espera um pouco e tenta de novo.')
 
@@ -190,7 +238,7 @@ export async function startAttempt(scope: StudentScope, mode: AttemptMode, subje
   // «Todas as variantes»: só quando a disciplina tem variantes com questões para este aluno.
   const wantsVariant = !variant && !!subjectId && (await getVariants(scope, subjectId)).variants.length > 0
 
-  const size = options.size ?? (mode === 'pratica' ? PRACTICE_SIZE : ROUND_SIZE)
+  const size = mode === 'simulado' ? SIMULADO.questoes : options.size ?? (mode === 'pratica' ? PRACTICE_SIZE : ROUND_SIZE)
   const secondsPerQuestion = (options.quickSeconds ?? QUICK_SECONDS_PER_QUESTION) + QUICK_SERVER_MARGIN_SECONDS
   // Sem disciplina escolhida, a sessão gira à volta das disciplinas da combinação do aluno (se escolheu curso).
   const mine = subjectId ? null : await getStudentSubjectIds(scope.userId)
@@ -223,10 +271,12 @@ export async function startAttempt(scope: StudentScope, mode: AttemptMode, subje
     lastShownAt: row.last_shown_at ? new Date(row.last_shown_at).getTime() : null,
   }))
   // Na revisão, todas as candidatas são erros: sem espera. Quando o tema manda, as sem tema só completam.
-  const questionIds = pickQuestions(candidates, { size, wantsVariant, auxiliary: topicId ? 'fill' : 'mixed', retryCooldownMs: mode === 'revisao' ? 0 : undefined, retryShare: mode === 'revisao' ? 1 : undefined })
+  const questionIds = pickQuestions(candidates, { size, wantsVariant, auxiliary: topicId ? 'fill' : 'mixed', retryCooldownMs: mode === 'revisao' || mode === 'simulado' ? 0 : undefined, retryShare: mode === 'revisao' || mode === 'simulado' ? 1 : undefined })
   if (questionIds.length === 0) {
     throw new AppError(mode === 'revisao' ? 'Não tens erros por rever. Faz uma prática primeiro.' : 'Ainda não há questões para esta escolha. Experimenta outra disciplina, variante ou tema.')
   }
+
+  if (mode === 'simulado' && questionIds.length < SIMULADO.questoes) throw new AppError(`O Simulador precisa de ${SIMULADO.questoes} questões e esta escolha só tem ${questionIds.length}.`)
 
   const optionRows = (await pool.query(`SELECT id, question_id, is_fixed, is_correct FROM question_options WHERE question_id = ANY($1::text[]) ORDER BY question_id, position`, [questionIds])).rows as { id: string; question_id: string; is_fixed: boolean; is_correct: boolean }[]
   const shuffler = new OptionShuffler()
@@ -244,8 +294,8 @@ export async function startAttempt(scope: StudentScope, mode: AttemptMode, subje
       )
     }
     await client.query(
-      `INSERT INTO attempts (id, user_id, mode, subject_id, variant, topic_id, total, ends_at) VALUES ($1, $2, $3, $4, $7, $8, $5, CASE WHEN $3 = 'rapido' THEN now() + make_interval(secs => $6::int) END)`,
-      [attemptId, scope.userId, mode, subjectId, questionIds.length, questionIds.length * secondsPerQuestion, variant, topicId],
+      `INSERT INTO attempts (id, user_id, mode, subject_id, variant, topic_id, total, ends_at) VALUES ($1, $2, $3, $4, $7, $8, $5, CASE WHEN $3 = 'rapido' THEN now() + make_interval(secs => $6::int) WHEN $3 = 'simulado' THEN now() + make_interval(secs => $9::int) END)`,
+      [attemptId, scope.userId, mode, subjectId, questionIds.length, questionIds.length * secondsPerQuestion, variant, topicId, SIMULADO.duracaoSegundos],
     )
     for (const [position, questionId] of questionIds.entries()) {
       const row = byId.get(questionId)!
@@ -343,7 +393,7 @@ export async function loadPlay(userId: string, attemptId: string) {
   if (attempt.status === 'abandonada') return { state: 'abandoned' as const }
   if (attempt.status !== 'em_curso') return { state: 'done' as const }
   const subject = attempt.subject_id ? (await pool.query(`SELECT name FROM library_subjects WHERE id = $1`, [attempt.subject_id])).rows[0]?.name ?? null : null
-  const items = await loadContent(attemptId, (row) => row.answer_option_id !== null)
+  const items = await loadContent(attemptId, (row) => attempt.mode !== 'simulado' && row.answer_option_id !== null)
   const endsAt = attempt.ends_at ? new Date(attempt.ends_at).getTime() : null
   const secondsPerQuestion = endsAt && attempt.total > 0 ? Math.round((endsAt - new Date(attempt.started_at).getTime()) / 1000 / attempt.total) - QUICK_SERVER_MARGIN_SECONDS : null
   const data: PlayData = { id: attempt.id, mode: attempt.mode, total: attempt.total, subject, variant: attempt.variant, endsAt, secondsPerQuestion, serverNow: Date.now(), items }
@@ -376,6 +426,20 @@ export async function submitAnswer(userId: string, attemptId: string, position: 
   }
   const item = (await pool.query(`SELECT question_id, option_order FROM attempt_items WHERE attempt_id = $1 AND position = $2`, [attemptId, position])).rows[0]
   if (!item || !(item.option_order as string[]).includes(optionId)) throw new AppError('Resposta inválida. Recarrega a página e tenta de novo.')
+
+  if (attempt.mode === 'simulado') {
+    // Na prova a resposta pode mudar até à entrega; nada é corrigido agora.
+    const before = (await pool.query(`SELECT answer_option_id FROM attempt_items WHERE attempt_id = $1 AND position = $2`, [attemptId, position])).rows[0]
+    const written = await pool.query(
+      `UPDATE attempt_items SET answer_option_id = $3, answered_at = now() WHERE attempt_id = $1 AND position = $2
+         AND EXISTS (SELECT 1 FROM attempts WHERE id = $1 AND status = 'em_curso')`,
+      [attemptId, position, optionId],
+    )
+    if (!written.rowCount) throw new AppError('Esta sessão já terminou.')
+    if (!before.answer_option_id) await recordStudy(userId, 'question')
+    return { feedback: null }
+  }
+  if (await simuladoAberto(userId)) throw new AppError(AVISO_PROVA)
 
   // A primeira resposta conta e fica fechada (todos os modos). Pontos = peso da questão nesta sessão, só se acertar.
   const saved = await pool.query(
@@ -423,7 +487,10 @@ export async function getResult(userId: string, attemptId: string) {
   }
   const end = attempt.finished_at ? new Date(attempt.finished_at).getTime() : Date.now()
   const weights = (await pool.query(`SELECT weight::float8 AS weight, points::float8 AS points, coalesce(is_correct, false) AS correct FROM attempt_items WHERE attempt_id = $1`, [attemptId])).rows as { weight: number; points: number; correct: boolean }[]
+  const saidas = attempt.mode === 'simulado' ? (await pool.query(`SELECT exits, away_seconds FROM attempts WHERE id = $1`, [attemptId])).rows[0] : null
   return {
+    exits: Number(saidas?.exits ?? 0),
+    awaySeconds: Number(saidas?.away_seconds ?? 0),
     id: attempt.id,
     mode: attempt.mode,
     subjectId: attempt.subject_id,
@@ -464,4 +531,12 @@ export async function getHistory(userId: string) {
 export async function getActiveTopic(topicId: string, subjectId: string): Promise<{ id: string; name: string } | null> {
   const row = (await pool.query(`SELECT id, name FROM topics WHERE id = $1 AND subject_id = $2 AND active`, [topicId.slice(0, 120), subjectId])).rows[0]
   return row ? { id: row.id as string, name: row.name as string } : null
+}
+
+/** Anti-batota: regista que o aluno saiu do ecrã durante a prova. É um sinal, não um castigo. */
+export async function recordExit(userId: string, attemptId: string, seconds: number) {
+  await pool.query(
+    `UPDATE attempts SET exits = exits + 1, away_seconds = away_seconds + $3 WHERE id = $1 AND user_id = $2 AND mode = 'simulado' AND status = 'em_curso'`,
+    [attemptId, userId, Math.min(SIMULADO.duracaoSegundos, Math.max(0, Math.round(seconds)))],
+  )
 }

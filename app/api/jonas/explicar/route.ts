@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth'
 import { addMessage, checkAllowance, deleteTrailing, getExplainMessages, getExplainTarget, getOrCreateExplainConversation, lastMessageRole, lastMessages } from '@/lib/jonas'
 import { EXPLAIN_LABELS, MAX_HISTORY_MESSAGES, buildExplainSystem, explainConversation, explainUserText, isExplainAction } from '@/lib/jonas-prompts'
 import { jsonResponse, streamReply } from '@/lib/jonas-stream'
+import { AVISO_PROVA, simuladoAberto } from '@/lib/simulado'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -24,6 +25,7 @@ export async function GET(request: Request) {
   const position = Number.parseInt(url.searchParams.get('position') ?? '', 10)
   if (!attemptId || attemptId.length > 100 || !Number.isInteger(position) || position < 0 || position > 200) return jsonResponse({ error: 'Pedido inválido.' }, 400)
   try {
+    if (await simuladoAberto(userId)) return jsonResponse({ error: AVISO_PROVA }, 403)
     if (!(await getExplainTarget(userId, attemptId, position))) return jsonResponse({ error: 'Responde primeiro à questão.' }, 404)
     const messages = await getExplainMessages(userId, attemptId, position)
     // Um pedido que ficou sem resposta (falha de ligação) não se mostra.
@@ -50,6 +52,7 @@ export async function POST(request: Request) {
   if (action === 'pergunta' && (!text || text.length > MAX_QUESTION_CHARS)) return jsonResponse({ error: text ? `A pergunta é demasiado longa (máximo ${MAX_QUESTION_CHARS} caracteres).` : 'Escreve a tua dúvida.' }, 400)
 
   try {
+    if (await simuladoAberto(userId)) return jsonResponse({ error: AVISO_PROVA }, 403)
     const target = await getExplainTarget(userId, attemptId, position)
     if (!target) return jsonResponse({ error: 'Responde primeiro à questão.' }, 404)
 

@@ -14,7 +14,7 @@ export const MODULE_STATUSES: { value: ModuleStatus; label: string }[] = [
 export const EXAM_MODULES = [
   { key: 'pratica', label: 'Prática', description: 'Questões com correção imediata, por disciplina e tema.', phase: 4, ready: true },
   { key: 'modo-rapido', label: 'Modo rápido', description: 'Sessões curtas e cronometradas.', phase: 4, ready: true },
-  { key: 'simulados', label: 'Simulados', description: 'Prova completa, com tempo e nota final.', phase: 5, ready: false },
+  { key: 'simulados', label: 'Simulador', description: 'Prova completa, com tempo e nota final.', phase: 5, ready: true },
   { key: 'revisar-erros', label: 'Revisar erros', description: 'Refazer as questões erradas.', phase: 5, ready: true },
   { key: 'estudo-tematico', label: 'Estudo temático', description: 'Estudar pelos temas mais fracos.', phase: 7, ready: false },
   { key: 'modo-duelo', label: 'Modo duelo', description: 'Desafio entre dois estudantes em tempo real.', phase: 9, ready: false },

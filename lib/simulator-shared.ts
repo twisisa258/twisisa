@@ -1,6 +1,6 @@
 // Tipos e utilitários do Simulador partilhados entre servidor e cliente. Sem acesso à base de dados.
-export type AttemptMode = 'pratica' | 'rapido' | 'revisao'
-export const ATTEMPT_MODES: AttemptMode[] = ['pratica', 'rapido', 'revisao']
+export type AttemptMode = 'pratica' | 'rapido' | 'revisao' | 'simulado'
+export const ATTEMPT_MODES: AttemptMode[] = ['pratica', 'rapido', 'simulado', 'revisao']
 export const isAttemptMode = (value: unknown): value is AttemptMode => ATTEMPT_MODES.includes(value as AttemptMode)
 
 export const ROUND_SIZE = 10
@@ -15,9 +15,10 @@ export const QUICK_SECONDS_PER_QUESTION = 90
 export const QUICK_SERVER_MARGIN_SECONDS = 20
 export const TIME_GRACE_MS = 5000
 
-export const MODE_META: Record<AttemptMode, { label: string; tagline: string; meta: string; cta: string; moduleKey: 'pratica' | 'modo-rapido' | 'revisar-erros' }> = {
+export const MODE_META: Record<AttemptMode, { label: string; tagline: string; meta: string; cta: string; moduleKey: 'pratica' | 'modo-rapido' | 'revisar-erros' | 'simulados' }> = {
   pratica: { label: 'Prática', tagline: 'Exames de anos anteriores, com correção a cada resposta', meta: `${PRACTICE_SIZE} questões · sem limite de tempo`, cta: 'Começar prática', moduleKey: 'pratica' },
   rapido: { label: 'Modo rápido', tagline: '1:30 por questão, para treinares o ritmo do exame', meta: `${ROUND_SIZE} questões · 1:30 cada`, cta: 'Começar modo rápido', moduleKey: 'modo-rapido' },
+  simulado: { label: 'Simulador', tagline: 'Prova completa: a correção só aparece no fim', meta: '40 questões · 3 horas', cta: 'Começar Simulador', moduleKey: 'simulados' },
   revisao: { label: 'Revisar erros', tagline: 'Refaz o que erraste e fixa a matéria', meta: 'Só questões que já erraste', cta: 'Começar revisão', moduleKey: 'revisar-erros' },
 }
 
@@ -60,8 +61,8 @@ export const clock = (totalSeconds: number) => {
 }
 
 /** Rota e dados de cada modo na página explicativa. */
-export const MODE_SLUGS: Record<string, AttemptMode> = { pratica: 'pratica', 'modo-rapido': 'rapido', 'revisar-erros': 'revisao' }
-export const SLUG_BY_MODE: Record<AttemptMode, string> = { pratica: 'pratica', rapido: 'modo-rapido', revisao: 'revisar-erros' }
+export const MODE_SLUGS: Record<string, AttemptMode> = { pratica: 'pratica', 'modo-rapido': 'rapido', 'revisar-erros': 'revisao', simulado: 'simulado' }
+export const SLUG_BY_MODE: Record<AttemptMode, string> = { pratica: 'pratica', rapido: 'modo-rapido', revisao: 'revisar-erros', simulado: 'simulado' }
 
 export const percent = (correct: number, total: number) => (total > 0 ? Math.round((correct / total) * 100) : 0)
 /** 13.4 → «13,4». */

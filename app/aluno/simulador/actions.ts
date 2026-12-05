@@ -7,7 +7,7 @@ import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { studentProfiles } from '@/lib/db/schema'
 import { isTrack } from '@/lib/percurso'
-import { finishAttempt, startAttempt, submitAnswer, TimeUpError, type StudentScope } from '@/lib/simulator'
+import { finishAttempt, recordExit, startAttempt, submitAnswer, TimeUpError, type StudentScope } from '@/lib/simulator'
 import { isAttemptMode, ROUND_SIZE, type PlayFeedback } from '@/lib/simulator-shared'
 import { PREFS_COOKIE, parsePrefs, sessionSize, type SimPrefs } from '@/lib/simulator-prefs'
 import { getSimPrefs } from '@/lib/simulator-prefs-server'
@@ -54,6 +54,14 @@ export async function finishSession(input: { attemptId: string }) {
   return run('Não foi possível entregar. Tenta de novo.', async (scope) => {
     if (typeof input.attemptId !== 'string') throw new AppError('Sessão inválida.')
     await finishAttempt(scope.userId, input.attemptId)
+    return { done: true }
+  })
+}
+
+export async function reportExit(input: { attemptId: string; seconds: number }) {
+  return run('Não foi possível registar.', async (scope) => {
+    if (typeof input.attemptId !== 'string' || !Number.isFinite(input.seconds)) throw new AppError('Pedido inválido.')
+    await recordExit(scope.userId, input.attemptId, input.seconds)
     return { done: true }
   })
 }
