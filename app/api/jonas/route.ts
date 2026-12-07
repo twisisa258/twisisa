@@ -1,5 +1,6 @@
 import { headers } from 'next/headers'
 import { auth } from '@/lib/auth'
+import { devolverCreditos } from '@/lib/creditos'
 import { activeSubjectId, addMessage, checkAllowance, createConversation, deleteTrailing, getStudyContext, lastMessageRole, lastMessages, ownsConversation } from '@/lib/jonas'
 import { MAX_HISTORY_MESSAGES, MAX_MESSAGE_CHARS, buildChatSystem } from '@/lib/jonas-prompts'
 import { jsonResponse, streamReply } from '@/lib/jonas-stream'
@@ -26,10 +27,12 @@ export async function POST(request: Request) {
   if (message.length > MAX_MESSAGE_CHARS) return jsonResponse({ error: `A mensagem é demasiado longa (máximo ${MAX_MESSAGE_CHARS} caracteres).` }, 400)
   if (regenerate && !requestedId) return jsonResponse({ error: 'Pedido inválido.' }, 400)
 
+  let gastou = false
   try {
     if (await simuladoAberto(userId)) return jsonResponse({ error: AVISO_PROVA }, 403)
     const allowance = await checkAllowance(userId)
-    if (!allowance.ok) return jsonResponse({ error: allowance.message }, 429)
+    if (!allowance.ok) return jsonResponse({ error: allowance.message, ...(allowance.code ? { code: allowance.code } : {}) }, allowance.code === 'sem_creditos' ? 402 : 429)
+    gastou = true
 
     let conversationId = requestedId
     let title: string
@@ -57,7 +60,7 @@ export async function POST(request: Request) {
 
     const [history, context] = await Promise.all([lastMessages(conversationId, MAX_HISTORY_MESSAGES), getStudyContext(userId, conversationId, subjectId)])
     const id = conversationId
-    return await streamReply({
+    const resposta = await streamReply({
       messages: [{ role: 'system', content: buildChatSystem(context) }, ...history],
       signal: request.signal,
       temperature: 0.5,
@@ -65,7 +68,11 @@ export async function POST(request: Request) {
       headers: { 'X-Conversation-Id': id, 'X-Conversation-Title': encodeURIComponent(title) },
       onComplete: (text) => addMessage(id, 'assistant', text),
     })
+    // Se o Jonas não chegou a responder, os créditos voltam.
+    if (!resposta.ok) await devolverCreditos(userId, 'jonas')
+    return resposta
   } catch (error) {
+    if (gastou) await devolverCreditos(userId, 'jonas')
     console.error('[JONAS] chat', error)
     return jsonResponse({ error: 'O Jonas não conseguiu responder. Tenta de novo.' }, 500)
   }

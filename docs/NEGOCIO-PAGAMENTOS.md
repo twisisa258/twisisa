@@ -1,0 +1,29 @@
+# Negócio e pagamentos (Passo 1+2)
+
+## Regras
+- Pro: 248 MT / 30 dias (renovar cedo soma ao fim actual).
+- Passe Integrado: 150 MT, 2 tentativas, válido até ao dia do exame (Maputo). Só à venda com INTEGRADO_A_VENDA=1.
+- Créditos: 2000/dia grátis, 10000/dia Pro, sem acumular, renovam às 00:00 de Maputo. Dica = 50, pergunta ao Jonas = 100.
+- Prática, Simulador, Integrado e Duelo não gastam créditos. Simulador sem limite.
+
+## Instalar
+1. `npm run migrate` (aplica 0045_negocio.sql).
+2. Variáveis na Vercel:
+   - PAGAMENTOS_ATIVOS=1 (só quando o Netshop estiver pronto)
+   - NETSHOP_API_KEY, NETSHOP_WEBHOOK_SECRET
+   - opcionais: NETSHOP_BASE_URL, NETSHOP_AUTH_HEADER, NETSHOP_AUTH_PREFIX, NETSHOP_AMOUNT_UNIT (mt|centavos), INTEGRADO_A_VENDA
+   - BETTER_AUTH_URL=https://twisisa.site, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+3. No painel Netshop registar o webhook: https://twisisa.site/api/pagamentos/netshop
+
+## Segurança
+- O webhook só identifica a cobrança; o estado é sempre reconfirmado por GET /charges/{id}.
+- Acesso concedido uma só vez (transacção idempotente).
+- Valor diferente do esperado → encomenda em «review». Reembolso → «review» (sem revogar automático).
+- Guardamos só os últimos 4 dígitos do número. Tabela usa `buyer_id` para não ser apagada com a conta.
+
+## NÃO VERIFICADO (confirmar com o Netshop antes de ligar)
+- Cabeçalho/esquema de autenticação (NETSHOP_AUTH_HEADER/PREFIX).
+- Nomes dos campos da resposta (id, status, amount, checkout_url).
+- Unidade do valor (MT ou centavos).
+- Se exigem NUIT e quais as taxas.
+- O build Next e a migração SQL não foram executados neste ambiente: correr `npm run build` e `npm run migrate` num ambiente de teste primeiro.

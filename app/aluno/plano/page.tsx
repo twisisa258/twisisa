@@ -4,6 +4,8 @@ import { OperadoraDaSubscricao } from '@/components/plano/operadoras'
 import { PagarForm } from '@/components/plano/pagar-form'
 import { SeloPlus } from '@/components/plano/selo-plus'
 import { StudentFeatureShell } from '@/components/student-feature-shell'
+import { pagamentosAbertos } from '@/lib/pagamentos'
+import { CREDITOS } from '@/lib/negocio'
 import { PLANO, dataLonga, diasRestantes, estadoDoPlano, operadoraPorId, progressoDoPeriodo } from '@/lib/plano'
 import { requireStudent } from '@/lib/require-student'
 import { getSubscription } from '@/lib/subscription'
@@ -12,7 +14,7 @@ export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Plano' }
 
 // Linhas curtas: cada uma cabe numa linha no telemóvel (regra de DESIGN.md).
-const INCLUI = ['Simulados e desafios premium', 'Materiais avançados', 'Histórico de progresso', 'Selo Plus junto à tua foto'] as const
+const INCLUI = [`${CREDITOS.proPorDia.toLocaleString('pt-PT')} créditos por dia para o Jonas`, 'Acesso ao Modelo integrado quando abrir', 'Selo Plus junto à tua foto'] as const
 
 export default async function PlanoPage() {
   const session = await requireStudent('/aluno/plano')
@@ -92,7 +94,7 @@ export default async function PlanoPage() {
               </section>
             )}
 
-            <PagarForm titulo={estado === 'terminado' ? 'Renovar com' : 'Pagar com'} />
+            <PagarForm titulo={estado === 'terminado' ? 'Renovar com' : 'Pagar com'} produto="pro" ativo={pagamentosAbertos()} />
           </>
         )}
       </div>

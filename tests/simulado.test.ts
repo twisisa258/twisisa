@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import { podeFazerSimulado, relogioLongo } from '../lib/simulado-regras'
 import { pickQuestions } from '../lib/quiz-engine'
 
-test('grátis: um por semana; Pro sem limite', () => {
+test('Simulador livre para todos (sem limite semanal)', () => {
   assert.equal(podeFazerSimulado(false, 0), true)
-  assert.equal(podeFazerSimulado(false, 1), false)
+  assert.equal(podeFazerSimulado(false, 1), true)
+  assert.equal(podeFazerSimulado(false, 50), true)
   assert.equal(podeFazerSimulado(true, 9), true)
 })
 

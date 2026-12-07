@@ -86,8 +86,8 @@ export function mesAno(data: Date): string {
 
 // ---- Oferta do primeiro mês, bloco do menu e eliminar conta ----
 
-/** Só passa a `true` quando a cobrança por M-Pesa, e-Mola e mKesh funcionar. Até lá nenhuma oferta aparece (State.md, «Plano Plus»). */
-export const PAGAMENTO_ATIVO = false
+/** Liga-se com a variável PAGAMENTOS_ATIVOS=1 (e NETSHOP_API_KEY). Sem ela, nenhuma oferta aparece e nada se cobra. */
+export const PAGAMENTO_ATIVO = process.env.PAGAMENTOS_ATIVOS === '1'
 /** Primeiro mês: valor promocional antigo; escondido enquanto PAGAMENTO_ATIVO for false (por rever). */
 export const PRECO_PROMO_MT = 60
 export const DESCONTO_PROMO_PCT = 70

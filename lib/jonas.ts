@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { pool } from '@/lib/db'
+import { gastarCreditos } from '@/lib/creditos'
 import { levelLabel, trackLabel } from '@/lib/percurso'
 import { titleFromMessage, type ExplainQuestion, type StoredMessage, type StudyContext } from '@/lib/jonas-prompts'
 
@@ -91,21 +92,24 @@ export async function lastMessageRole(conversationId: string): Promise<'user' | 
 
 // ───────────── Travão técnico (não é uma quota de produto) ─────────────
 
-// Limites de produto (por plano) ainda não existem: «por agora não há limites». Este travão só impede que um script
+// Os limites de produto são os créditos diários (lib/creditos.ts). Este travão só impede que um script
 // esgote o limite partilhado da Groq: 25 mensagens por minuto por aluno é muito mais do que uma pessoa escreve.
 export const BURST_LIMIT_PER_MINUTE = 25
 
 /**
- * Ponto único para, mais tarde, ligar os limites por plano (ex.: gratuito = N mensagens por dia). Hoje devolve sempre `ok`.
+ * Ponto único dos limites do Jonas: travão contra rajadas e créditos do dia (grátis 2 000, Pro 10 000).
  * Está aqui para que a rota do chat e a das explicações passem pelo mesmo sítio quando os limites chegarem.
  */
-export async function checkAllowance(userId: string): Promise<{ ok: true } | { ok: false; message: string }> {
+export async function checkAllowance(userId: string): Promise<{ ok: true } | { ok: false; message: string; code?: 'sem_creditos' }> {
   const recent = await pool.query(
     `SELECT count(*)::int AS n FROM jonas_messages m JOIN jonas_conversations c ON c.id = m.conversation_id
      WHERE c.user_id = $1 AND m.role = 'user' AND m.created_at > now() - interval '1 minute'`,
     [userId],
   )
   if ((recent.rows[0].n as number) >= BURST_LIMIT_PER_MINUTE) return { ok: false, message: 'Estás a enviar mensagens muito depressa. Espera um instante e tenta de novo.' }
+  // Cada pergunta ao Jonas gasta créditos do dia (grátis 2 000, Pro 10 000; 100 por pergunta). Renovam às 00:00 de Maputo.
+  const gasto = await gastarCreditos(userId, 'jonas')
+  if (!gasto.ok) return { ok: false, code: 'sem_creditos', message: 'Os créditos de hoje acabaram. Voltam às 00:00 ou com o Pro.' }
   return { ok: true }
 }
 

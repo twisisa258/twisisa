@@ -1,5 +1,6 @@
 import { headers } from 'next/headers'
 import { auth } from '@/lib/auth'
+import { devolverCreditos } from '@/lib/creditos'
 import { addMessage, checkAllowance, deleteTrailing, getExplainMessages, getExplainTarget, getOrCreateExplainConversation, lastMessageRole, lastMessages } from '@/lib/jonas'
 import { EXPLAIN_LABELS, MAX_HISTORY_MESSAGES, buildExplainSystem, explainConversation, explainUserText, isExplainAction } from '@/lib/jonas-prompts'
 import { jsonResponse, streamReply } from '@/lib/jonas-stream'
@@ -51,6 +52,7 @@ export async function POST(request: Request) {
   if (!attemptId || attemptId.length > 100 || !Number.isInteger(position) || position < 0 || position > 200 || !isExplainAction(action)) return jsonResponse({ error: 'Pedido inválido.' }, 400)
   if (action === 'pergunta' && (!text || text.length > MAX_QUESTION_CHARS)) return jsonResponse({ error: text ? `A pergunta é demasiado longa (máximo ${MAX_QUESTION_CHARS} caracteres).` : 'Escreve a tua dúvida.' }, 400)
 
+  let gastou = false
   try {
     if (await simuladoAberto(userId)) return jsonResponse({ error: AVISO_PROVA }, 403)
     const target = await getExplainTarget(userId, attemptId, position)
@@ -68,21 +70,26 @@ export async function POST(request: Request) {
     }
 
     const allowance = await checkAllowance(userId)
-    if (!allowance.ok) return jsonResponse({ error: allowance.message }, 429)
+    if (!allowance.ok) return jsonResponse({ error: allowance.message, ...(allowance.code ? { code: allowance.code } : {}) }, allowance.code === 'sem_creditos' ? 402 : 429)
+    gastou = true
 
     // Um pedido anterior que ficou sem resposta é substituído por este.
     if ((await lastMessageRole(conversationId)) === 'user') await deleteTrailing(conversationId, 'user')
     const history = await lastMessages(conversationId, MAX_HISTORY_MESSAGES)
     await addMessage(conversationId, 'user', explainUserText(action, text))
 
-    return await streamReply({
+    const resposta = await streamReply({
       messages: [{ role: 'system', content: buildExplainSystem(target.question, { trackLabel: target.trackLabel }) }, ...explainConversation(target.question, history, action, text)],
       signal: request.signal,
       temperature: 0.3,
       maxTokens: 1400,
       onComplete: (answer) => addMessage(conversationId, 'assistant', answer),
     })
+    // Se o Jonas não chegou a responder, os créditos voltam.
+    if (!resposta.ok) await devolverCreditos(userId, 'jonas')
+    return resposta
   } catch (error) {
+    if (gastou) await devolverCreditos(userId, 'jonas')
     console.error('[JONAS] explicar', error)
     return jsonResponse({ error: 'O Jonas não conseguiu responder. Tenta de novo.' }, 500)
   }
