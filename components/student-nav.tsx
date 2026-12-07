@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BookOpen, Bookmark, ClipboardCheck, Flame, LayoutDashboard, Library, Settings, Sparkles, Trophy, UserRound } from 'lucide-react'
+import { BookOpen, Bookmark, ChartNoAxesColumn, ClipboardCheck, Flame, LayoutDashboard, Library, Settings, Sparkles, Trophy, UserRound } from 'lucide-react'
 
 // Menu único do estudante: o lateral do computador (AlunoAside) e a gaveta do telemóvel (StudentMobileSidebar) usam esta mesma lista,
 // por isso todas as páginas têm as mesmas ligações, na mesma ordem e com a página atual marcada.
@@ -10,6 +10,7 @@ export const MAIN = [
   { href: '/aluno', label: 'Hoje', icon: LayoutDashboard, exact: true },
   { href: '/aluno/simulador', label: 'Treinar', icon: ClipboardCheck },
   { href: '/biblioteca/exames', label: 'Exames', icon: BookOpen },
+  { href: '/aluno/progresso', label: 'Progresso', icon: ChartNoAxesColumn },
   { href: '/aluno/desafios', label: 'Desafios', icon: Flame },
   { href: '/aluno/ranking', label: 'Ranking', icon: Trophy },
   { href: '/aluno/jonas', label: 'Jonas', icon: Sparkles },

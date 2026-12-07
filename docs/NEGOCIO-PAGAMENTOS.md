@@ -32,3 +32,12 @@
 - Migração 0046: `institutions.has_integrado` e `exam_date` (a UEM mantém o Integrado). Correr `npm run migrate`.
 - Sem dourado (token `--conquista` agora é verde-menta), toasts em vez de janelas, barra fina de carregamento, navegação flutuante (telemóvel), Ranking com foto de fundo, cartão «Em curso» e chip de créditos no Início, cartão Pro quando os créditos acabam (Jonas).
 - Ainda por fazer: onboarding novo, editar `has_integrado`/`exam_date` na administração, Duelo com convidados, dicas (50), Simulador por disciplinas.
+
+## Passo 4 (telas portadas do HTML)
+- Migração 0047: `student_profiles.target_score` (meta de nota). Correr `npm run migrate` (0045, 0046, 0047).
+- Início: cartão «Se o exame fosse hoje» (nota estimada = média, por disciplina, de % certas × 20; só com 20+ respostas e 5+ por disciplina). Meta editável.
+- Novo `/aluno/progresso`: barras verticais por semana, disciplinas, temas mais fracos (só Pro).
+- Onboarding novo: boas-vindas, sobre ti, universidade (dias até ao exame), curso, meta, plano.
+- Datas de exame e Integrado por instituição (ainda sem ecrã de admin). Exemplo:
+  `UPDATE institutions SET exam_date = '2027-01-23', has_integrado = true WHERE short_name = 'UEM';`
+- Cartão «Duelo» e dicas (50) continuam por fazer.

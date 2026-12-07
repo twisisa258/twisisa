@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ClipboardCheck, House, Sparkles, Trophy, UserRound } from 'lucide-react'
+import { ChartNoAxesColumn, ClipboardCheck, House, Trophy, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 // Atalhos em baixo (telemóvel): flutuante, mostra só o nome da página atual e esconde-se quando atrapalha
@@ -10,8 +10,8 @@ import { useEffect, useRef, useState } from 'react'
 const ITENS = [
   { href: '/aluno', label: 'Hoje', icon: House, exact: true },
   { href: '/aluno/simulador', label: 'Treinar', icon: ClipboardCheck },
+  { href: '/aluno/progresso', label: 'Progresso', icon: ChartNoAxesColumn },
   { href: '/aluno/ranking', label: 'Ranking', icon: Trophy },
-  { href: '/aluno/jonas', label: 'Jonas', icon: Sparkles },
   { href: '/aluno/perfil', label: 'Eu', icon: UserRound },
 ] as const
 

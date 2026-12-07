@@ -40,6 +40,9 @@ import { PLANO, PRECO_PROMO_MT } from '@/lib/plano'
 import { requireStudent } from '@/lib/require-student'
 import { capacidadesDaInstituicao } from '@/lib/instituicao-capacidades'
 import { saldoCreditos } from '@/lib/creditos'
+import { HeroNota } from '@/components/aluno/inicio/hero-nota'
+import { META_OMISSAO, diasAteExame, notaEstimada } from '@/lib/nota-estimada'
+import { pool } from '@/lib/db'
 import { ProvaEmCurso } from '@/components/aluno/inicio/prova-em-curso'
 import { ChipCreditos } from '@/components/aluno/inicio/chip-creditos'
 
@@ -189,6 +192,9 @@ export default async function StudentPage({ searchParams }: { searchParams: Prom
   ])
   const acertos = hub && hub.stats.answered > 0 ? Math.round((hub.stats.correct / hub.stats.answered) * 100) : null
   const sigla = track === 'admissao' && institution.ok ? institution.value : null
+  const metaLinha = await pool.query(`SELECT target_score FROM student_profiles WHERE user_id = $1`, [session.user.id]).then((r) => r.rows[0]?.target_score as number | null | undefined, () => null)
+  const meta = metaLinha ?? META_OMISSAO
+  const nota = inicio?.ok && inicio.value.practice ? notaEstimada(inicio.value.practice.subjects, meta) : null
   const [capacidades, creditos] = await Promise.all([capacidadesDaInstituicao(profile?.institutionId ?? null), saldoCreditos(session.user.id).catch(() => null)])
   const contexto = [sigla, desafios?.course?.name].filter(Boolean).join(' · ') || chipLabel
   const atividades: Atividade[] = (historico?.entries ?? []).slice(0, 3).map((item) => ({ kind: 'sessao', id: item.id, mode: item.mode, subject: item.subject, total: item.total, correct: item.correct, at: new Date(item.finishedAt) }))
@@ -247,7 +253,7 @@ export default async function StudentPage({ searchParams }: { searchParams: Prom
                 <>
                   {emCurso && <ProvaEmCurso {...emCurso} />}
                   <AvisoUnico items={avisos} publicKey={process.env.VAPID_PUBLIC_KEY ?? ''} />
-                  {desafios && !emCurso && <MetaHero goal={desafios.goal} answered={desafios.todayAnswered} contexto={contexto} />}
+                  {nota ? <HeroNota nota={nota} meta={meta} diasExame={diasAteExame(capacidades.dataExame)} integrado={capacidades.integrado && process.env.INTEGRADO_A_VENDA === '1'} claro={Boolean(emCurso)} /> : desafios && !emCurso ? <MetaHero goal={desafios.goal} answered={desafios.todayAnswered} contexto={contexto} /> : null}
                   <Numeros sequencia={desafios ? desafios.streak.current : null} integrado={capacidades.integrado} acertos={acertos} />
                   {modos.length > 0 && (
                     <section aria-label="Treinar agora">

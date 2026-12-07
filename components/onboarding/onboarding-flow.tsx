@@ -3,23 +3,21 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Check } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Flag, Sparkles, Target, Timer, Zap } from 'lucide-react'
 import { useFeedback } from '@/components/feedback-provider'
 import { Spinner } from '@/components/ui/spinner'
 import { ListaEscolha, type ItemEscolha } from '@/components/ui/lista-escolha'
 import { MiniModal } from '@/components/aluno/mini-modal'
 import { authClient } from '@/lib/auth-client'
 import { checkBirth, DAILY_GOALS, DEFAULT_DAILY_GOAL, MIN_AGE } from '@/lib/identity'
-import { isTrack, TRACKS, type Track } from '@/lib/percurso'
+import { isTrack, type Track } from '@/lib/percurso'
 import { listCourseCombos, listCoursesOfMyInstitution, saveAboutYou, saveCourse, saveGoal, saveTrack, startFirstSession } from '@/app/aluno/bem-vindo/actions'
 
-type Institution = { id: string; shortName: string; name: string; soon: boolean }
-type Etapa = 'sobre' | 'percurso' | 'curso' | 'combo' | 'meta'
+type Institution = { id: string; shortName: string; name: string; soon: boolean; diasExame: number | null; integrado: boolean }
+type Etapa = 'inicio' | 'sobre' | 'percurso' | 'curso' | 'combo' | 'meta' | 'plano'
 type Combo = { optionId: string; label: string }
 
-const field = 'h-12 w-full rounded-xl border border-linha bg-white px-3 text-[15px] outline-none focus:border-marca'
 const primary = 'flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-marca text-[15px] font-semibold text-white transition hover:bg-marca-escura disabled:opacity-50'
-const secondary = 'flex h-12 w-full items-center justify-center rounded-2xl border border-linha bg-white text-[14px] font-semibold text-texto transition hover:bg-superficie-2 disabled:opacity-50'
 
 // DD/MM/AAAA: só dígitos, com as barras postas pelo campo.
 const maskDate = (raw: string) => {
@@ -50,7 +48,7 @@ export function OnboardingFlow({
 }) {
   const router = useRouter()
   const feedback = useFeedback()
-  const [etapa, setEtapa] = useState<Etapa>(initialStep === 1 ? 'sobre' : 'percurso')
+  const [etapa, setEtapa] = useState<Etapa>(initialStep === 1 ? 'inicio' : 'percurso')
   const [pending, setPending] = useState(false)
   const [pronto, setPronto] = useState(false)
   const [iniciando, setIniciando] = useState(false)
@@ -60,7 +58,8 @@ export function OnboardingFlow({
   const [birth, setBirth] = useState(birthToText(initialBirth))
   const [accepted, setAccepted] = useState(false)
 
-  const [track, setTrack] = useState<Track | null>(isTrack(initialTrack) ? initialTrack : null)
+  const [track, setTrack] = useState<Track | null>(isTrack(initialTrack) ? initialTrack : 'admissao')
+  const [meta, setMeta] = useState(14)
   const [institutionId, setInstitutionId] = useState(institutions.some((item) => item.id === initialInstitutionId) ? (initialInstitutionId ?? '') : '')
   const [courses, setCourses] = useState<ItemEscolha[]>([])
   const [courseId, setCourseId] = useState<string | null>(null)
@@ -69,8 +68,9 @@ export function OnboardingFlow({
   const [goal, setGoal] = useState<number>(initialGoal ?? DEFAULT_DAILY_GOAL)
 
   const admissao = track === 'admissao' && Boolean(institutionId)
-  const etapas: Etapa[] = ['sobre', 'percurso', ...(admissao ? (['curso', ...(combos.length > 1 ? ['combo'] : [])] as Etapa[]) : []), 'meta']
-  const posicao = etapas.indexOf(etapa)
+  const etapas: Etapa[] = ['sobre', 'percurso', ...(admissao ? (['curso', ...(combos.length > 1 ? ['combo'] : [])] as Etapa[]) : []), 'meta', 'plano']
+  const instituicao = institutions.find((item) => item.id === institutionId) ?? null
+  const posicao = Math.max(0, etapas.indexOf(etapa))
 
   // Data de nascimento: erro de data impossível mostra-se já; o limite de 13 anos decide-se no servidor.
   const complete = birth.length === 10
@@ -93,6 +93,7 @@ export function OnboardingFlow({
   }
 
   function voltar() {
+    if (etapa === 'sobre') return setEtapa('inicio')
     const anterior = etapas[posicao - 1]
     if (anterior) setEtapa(anterior)
   }
@@ -166,12 +167,17 @@ export function OnboardingFlow({
       router.replace('/aluno/escolher-curso')
       return router.refresh()
     }
-    setPronto(true)
+    await fetch('/api/perfil/meta', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ meta }) }).catch(() => undefined)
+    setEtapa('plano')
   }
 
   function irParaPainel() {
     router.replace('/aluno')
     router.refresh()
+  }
+
+  function abrirPrimeira() {
+    setPronto(true)
   }
 
   async function praticarAgora() {
@@ -193,123 +199,161 @@ export function OnboardingFlow({
   }
 
   const botao = (rotulo: string, onClick: () => void, ok: boolean) => (
-    <button type="button" onClick={onClick} disabled={!ok || pending} aria-busy={pending} className={primary}>{pending ? <><Spinner />A guardar…</> : rotulo}</button>
+    <button type="button" onClick={onClick} disabled={!ok || pending} aria-busy={pending} className="ob-go">{pending ? <><Spinner />A guardar…</> : rotulo}</button>
   )
 
+  const topo = (
+    <div className="ob-top">
+      {posicao > 0 || etapa === 'sobre' ? (
+        <button type="button" onClick={voltar} disabled={pending} aria-label="Voltar" className="ob-ib"><ArrowLeft size={20} aria-hidden="true" /></button>
+      ) : <span className="ob-ib" aria-hidden="true" />}
+      <div role="progressbar" aria-valuemin={1} aria-valuemax={etapas.length} aria-valuenow={posicao + 1} aria-label={`Passo ${posicao + 1} de ${etapas.length}`} className="ob-prog">
+        {etapas.map((e, n) => <i key={e} className={n <= posicao ? 'on' : ''} />)}
+      </div>
+      <span className="ob-ib" aria-hidden="true" />
+    </div>
+  )
+
+  const dias = instituicao?.diasExame ?? null
+  const totalQuestoes = dias !== null ? goal * dias : null
+  const diasTexto = (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'}`
+
   return (
-    <main className="mx-auto flex min-h-[100dvh] max-w-[420px] flex-col px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-[max(8px,env(safe-area-inset-top))] text-texto">
-      <header className="flex h-12 items-center justify-between">
-        {posicao > 0 ? (
-          <button type="button" onClick={voltar} disabled={pending} aria-label="Voltar" className="-ml-2 flex size-11 items-center justify-center text-texto-2">
-            <ArrowLeft size={20} aria-hidden="true" />
-          </button>
-        ) : (
-          <span className="size-11" aria-hidden="true" />
-        )}
-        <div role="progressbar" aria-valuemin={1} aria-valuemax={etapas.length} aria-valuenow={posicao + 1} aria-label={`Passo ${posicao + 1} de ${etapas.length}`} className="flex gap-1.5">
-          {etapas.map((e, n) => <span key={e} className={`h-1.5 w-6 rounded-full ${n <= posicao ? 'bg-marca' : 'bg-linha'}`} />)}
+    <main className="ob-root">
+      {etapa === 'inicio' && (
+        <div className="ob-hero ob-full">
+          <div className="ob-brand"><span><Sparkles size={20} aria-hidden /></span><b>Twisisa</b></div>
+          <div className="ob-grow" />
+          <div className="ob-fx">
+            <p className="ob-k">Admissão ao ensino superior</p>
+            <h1 className="ob-h1 ob-h1-xl">O teu exame<br />de admissão<br />começa aqui.</h1>
+          </div>
+          <div className="ob-glass ob-fx ob-fx3">
+            <div className="ob-glass-row">
+              <div>
+                <div className="ob-s12">Se o exame fosse hoje</div>
+                <div className="ob-big">11,2<small> /20</small></div>
+              </div>
+              <div className="ob-gb"><div><i style={{ height: '60%' }} /></div><div><i style={{ height: '52%' }} /></div></div>
+            </div>
+            <p className="ob-s12 ob-dim">Exemplo. A tua nota aparece depois de 20 questões.</p>
+          </div>
+          <button type="button" className="ob-w ob-fx ob-fx4" onClick={() => setEtapa('sobre')}>Começar <ArrowRight size={18} aria-hidden /></button>
+          <p className="ob-s12 ob-dim ob-c">Leva cerca de 1 minuto</p>
         </div>
-        <span className="size-11" aria-hidden="true" />
-      </header>
+      )}
 
       {etapa === 'sobre' && (
-        <section className="flex flex-1 flex-col" aria-labelledby="passo-titulo">
-          <h1 id="passo-titulo" className="mt-2 text-[26px] font-medium tracking-[-0.05em]">Vamos conhecer-te</h1>
-          <p className="mt-1.5 text-[14px] leading-5 text-texto-2">Para te tratarmos pelo nome e te darmos os parabéns no dia certo.</p>
-
-          <div className="mt-5 flex flex-col gap-4">
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Como te chamas?
-              <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" maxLength={80} placeholder="O teu nome" className={field} />
+        <>
+          <div className="ob-hero">{topo}<div className="ob-fx"><p className="ob-k">Sobre ti</p><h1 className="ob-h1">{name.trim() ? `Olá, ${name.trim().split(' ')[0]}.` : 'Olá.'}<br />Vamos conhecer-te.</h1><p className="ob-sub">Para te tratarmos pelo nome e dar os parabéns no teu dia.</p></div></div>
+          <section className="ob-sheet ob-fx ob-fx2" aria-label="Sobre ti">
+            <label className="ob-lab">Como te chamas?
+              <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" maxLength={80} placeholder="O teu nome" className="ob-in" />
             </label>
-
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Data de nascimento
-              <input value={birth} onChange={(event) => setBirth(maskDate(event.target.value))} inputMode="numeric" autoComplete="bday" maxLength={10} placeholder="DD/MM/AAAA" aria-invalid={Boolean(birthError)} className={field} />
-              {birthError && <span className="text-[13px] font-normal text-erro-texto">{birthError}</span>}
+            <label className="ob-lab">Data de nascimento
+              <input value={birth} onChange={(event) => setBirth(maskDate(event.target.value))} inputMode="numeric" autoComplete="bday" maxLength={10} placeholder="DD/MM/AAAA" aria-invalid={Boolean(birthError)} className="ob-in" />
+              {birthError && <span className="ob-err">{birthError}</span>}
             </label>
-
             {needsConsent && (
-              <label className="flex items-start gap-3 text-[13px] leading-5 text-texto-2">
-                <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} className="mt-0.5 size-5 shrink-0 accent-marca" />
-                <span>Aceito os <Link href="/termos" target="_blank" className="font-semibold text-marca underline">Termos</Link> e a <Link href="/privacidade" target="_blank" className="font-semibold text-marca underline">Privacidade</Link>.</span>
+              <label className="ob-chk">
+                <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
+                <span>Aceito os <Link href="/termos" target="_blank">Termos</Link> e a <Link href="/privacidade" target="_blank">Privacidade</Link>.</span>
               </label>
             )}
-          </div>
-
-          <div className="mt-auto pt-5">{botao('Continuar', submitAbout, aboutValid)}</div>
-        </section>
+            <div className="ob-f">{botao('Continuar', submitAbout, aboutValid)}</div>
+          </section>
+        </>
       )}
 
       {etapa === 'percurso' && (
-        <section className="flex flex-1 flex-col" aria-labelledby="passo-titulo">
-          <h1 id="passo-titulo" className="mt-2 text-[26px] font-medium tracking-[-0.05em]">O que preparas?</h1>
-
-          <div role="radiogroup" aria-label="O que preparas" className="mt-4 flex flex-col gap-2">
-            {TRACKS.map((item) => {
-              const selected = track === item.value
-              return (
-                <button key={item.value} type="button" role="radio" aria-checked={selected} onClick={() => setTrack(item.value)} className={`flex h-[52px] items-center justify-between rounded-2xl border px-4 text-left text-[15px] font-semibold transition ${selected ? 'border-2 border-marca bg-marca-suave text-marca' : 'border-linha bg-white'}`}>
-                  {item.label}
-                  {selected && <Check size={18} aria-hidden="true" />}
-                </button>
-              )
-            })}
-          </div>
-
-          {track === 'admissao' && (
-            <div className="mt-4">
-              <p className="mb-2 text-sm font-medium">A que instituição te candidatas?</p>
-              <ListaEscolha rotulo="Instituição" valor={institutionId || null} onChange={setInstitutionId} vazio="Ainda não há instituições disponíveis. Escolhe a 10ª ou a 12ª classe." itens={institutions.map((item) => ({ id: item.id, label: item.shortName, detail: item.name, soon: item.soon }))} />
+        <>
+          <div className="ob-hero">{topo}<div className="ob-fx"><p className="ob-k">A tua universidade</p><h1 className="ob-h1 ob-h1-m">Quanto tempo tens até ao exame?</h1>
+            <div className="ob-bign">{dias !== null ? <><span>{dias}</span><small>{dias === 1 ? 'dia' : 'dias'}</small></> : <span className="ob-faint">··</span>}</div>
+            <p className="ob-sub">{instituicao ? (dias !== null ? `Até ao exame da ${instituicao.shortName}.` : `${instituicao.shortName}: a data do exame ainda não foi definida.`) : 'Escolhe a universidade e vês já.'}</p></div></div>
+          <section className="ob-sheet ob-fx ob-fx2" aria-label="Universidade">
+            <div className="ob-grid">
+              {institutions.length === 0 && <p className="ob-muted">Ainda não há instituições disponíveis.</p>}
+              {institutions.map((item) => {
+                const sel = institutionId === item.id
+                return (
+                  <button key={item.id} type="button" aria-pressed={sel} onClick={() => { setTrack('admissao'); setInstitutionId(item.id) }} className="ob-ins">
+                    <span className="ob-lg">{item.shortName}</span>
+                    <span className="ob-grow"><b>{item.name}</b>
+                      <span className="ob-muted">{item.diasExame !== null ? `Exame em ${diasTexto(item.diasExame)}` : item.soon ? 'Em breve' : 'Data a anunciar'}</span>
+                      <span className="ob-tags"><em>Simulador</em>{item.integrado && <em>Integrado</em>}</span></span>
+                    {sel && <Check size={20} aria-hidden />}
+                  </button>
+                )
+              })}
             </div>
-          )}
-
-          <div className="mt-auto pt-5">{botao('Continuar', submitTrack, trackValid)}</div>
-        </section>
+            <div className="ob-f">{botao('Continuar', submitTrack, trackValid)}</div>
+          </section>
+        </>
       )}
 
       {etapa === 'curso' && (
-        <section className="flex flex-1 flex-col" aria-labelledby="passo-titulo">
-          <h1 id="passo-titulo" className="mt-2 text-[26px] font-medium tracking-[-0.05em]">Que curso queres?</h1>
-          <p className="mt-1.5 text-[14px] leading-5 text-texto-2">O Simulador passa a mostrar só as disciplinas das provas desse curso.</p>
-          <div className="mt-4">
+        <>
+          <div className="ob-hero">{topo}<div className="ob-fx"><p className="ob-k">O teu curso</p><h1 className="ob-h1 ob-h1-m">Que curso queres?</h1><p className="ob-sub">O Simulador passa a mostrar só as disciplinas das provas desse curso.</p></div></div>
+          <section className="ob-sheet ob-fx ob-fx2" aria-label="Curso">
             <ListaEscolha rotulo="Curso" valor={courseId} onChange={setCourseId} itens={courses} vazio="Ainda não há cursos desta instituição na plataforma." />
-          </div>
-          <div className="mt-auto grid gap-2 pt-5">
-            {courses.length > 0 && botao('Continuar', () => submitCourse(false), Boolean(courseId))}
-            <button type="button" onClick={() => submitCourse(true)} disabled={pending} className={secondary}>{courses.length > 0 ? 'Ainda não sei o curso (escolho já a seguir)' : 'Continuar'}</button>
-          </div>
-        </section>
+            <div className="ob-f">
+              {courses.length > 0 && botao('Continuar', () => submitCourse(false), Boolean(courseId))}
+              <button type="button" onClick={() => submitCourse(true)} disabled={pending} className="ob-sec">{courses.length > 0 ? 'Ainda não sei. Ajuda-me a escolher' : 'Continuar'}</button>
+            </div>
+          </section>
+        </>
       )}
 
       {etapa === 'combo' && (
-        <section className="flex flex-1 flex-col" aria-labelledby="passo-titulo">
-          <h1 id="passo-titulo" className="mt-2 text-[26px] font-medium tracking-[-0.05em]">Que provas vais fazer?</h1>
-          <p className="mt-1.5 text-[14px] leading-5 text-texto-2">Este curso aceita mais do que uma combinação. Escolhe a tua.</p>
-          <div className="mt-4">
+        <>
+          <div className="ob-hero">{topo}<div className="ob-fx"><p className="ob-k">As tuas provas</p><h1 className="ob-h1 ob-h1-m">Que provas vais fazer?</h1><p className="ob-sub">Este curso aceita mais do que uma combinação. Escolhe a tua.</p></div></div>
+          <section className="ob-sheet ob-fx ob-fx2" aria-label="Combinação de provas">
             <ListaEscolha rotulo="Combinação de provas" valor={optionId} onChange={setOptionId} itens={combos.map((combo) => ({ id: combo.optionId, label: combo.label }))} />
-          </div>
-          <div className="mt-auto pt-5">{botao('Continuar', submitCombo, Boolean(optionId))}</div>
-        </section>
+            <div className="ob-f">{botao('Continuar', submitCombo, Boolean(optionId))}</div>
+          </section>
+        </>
       )}
 
       {etapa === 'meta' && (
-        <section className="flex flex-1 flex-col" aria-labelledby="passo-titulo">
-          <h1 id="passo-titulo" className="mt-2 text-[26px] font-medium tracking-[-0.05em]">Quantas questões por dia?</h1>
-          <p className="mt-1.5 text-[14px] leading-5 text-texto-2">Podes mudar quando quiseres.</p>
-          <div role="radiogroup" aria-label="Meta por dia" className="mt-5 grid grid-cols-3 gap-2">
-            {DAILY_GOALS.map((item) => {
-              const selected = goal === item.value
-              return (
-                <button key={item.value} type="button" role="radio" aria-checked={selected} onClick={() => setGoal(item.value)} className={`flex h-[72px] flex-col items-center justify-center rounded-2xl border transition ${selected ? 'border-2 border-marca bg-marca-suave text-marca' : 'border-linha bg-white'}`}>
-                  <span className="text-[22px] font-semibold leading-6">{item.value}</span>
-                  <span className="text-[11px] text-texto-2">{item.hint}</span>
-                </button>
-              )
-            })}
-          </div>
-          <div className="mt-auto pt-5">{botao('Começar', submitGoal, true)}</div>
-        </section>
+        <>
+          <div className="ob-hero">{topo}<div className="ob-fx"><p className="ob-k">A tua meta</p><h1 className="ob-h1 ob-h1-m">Que nota queres no exame?</h1>
+            <div className="ob-bign"><span>{meta}</span><small>/20</small></div><p className="ob-sub">A meta decide o teu plano diário.</p></div></div>
+          <section className="ob-sheet ob-fx ob-fx2" aria-label="Meta">
+            <div role="radiogroup" aria-label="Nota de meta" className="ob-rt ob-rt4">
+              {[10, 12, 14, 16].map((n) => <button key={n} type="button" role="radio" aria-checked={meta === n} aria-pressed={meta === n} onClick={() => setMeta(n)}><b>{n}</b></button>)}
+            </div>
+            <div>
+              <b className="ob-q">Quantas questões por dia?</b>
+              <div role="radiogroup" aria-label="Meta por dia" className="ob-rt">
+                {DAILY_GOALS.map((item) => <button key={item.value} type="button" role="radio" aria-checked={goal === item.value} aria-pressed={goal === item.value} onClick={() => setGoal(item.value)}><b>{item.value}</b><span>{item.hint}</span></button>)}
+              </div>
+            </div>
+            {totalQuestoes !== null && dias !== null && (
+              <div className="ob-note"><Flag size={18} aria-hidden /><span><b>Até ao exame: {totalQuestoes} questões</b><br /><span className="ob-muted">{goal} por dia durante {diasTexto(dias)}.</span></span></div>
+            )}
+            <div className="ob-f">{botao('Ver o meu plano', submitGoal, true)}</div>
+          </section>
+        </>
+      )}
+
+      {etapa === 'plano' && (
+        <>
+          <div className="ob-hero">{topo}<div className="ob-fx ob-c">
+            <svg viewBox="0 0 120 120" className="ob-tick" aria-hidden="true"><circle cx="60" cy="60" r="50" fill="#ffffff10" stroke="#ffffff22" strokeWidth="6" /><circle cx="60" cy="60" r="50" fill="none" stroke="#bff0d8" strokeWidth="6" strokeLinecap="round" strokeDasharray="314" strokeDashoffset="314" transform="rotate(-90 60 60)" className="ob-draw" /><path d="M38 62l16 16 30-34" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="90" strokeDashoffset="90" className="ob-draw2" /></svg>
+            <h1 className="ob-h1">O teu plano<br />está pronto.</h1><p className="ob-sub">{instituicao?.shortName ?? ''}</p></div></div>
+          <section className="ob-sheet ob-fx ob-fx2" aria-label="O teu plano">
+            <ul className="ob-plan">
+              {dias !== null && <li><Timer size={20} aria-hidden /><span><b>Exame em {diasTexto(dias)}</b><em>Data definida pela instituição</em></span></li>}
+              <li><Target size={20} aria-hidden /><span><b>Meta {meta} em 20</b><em>Subimos de simulado em simulado</em></span></li>
+              <li><Zap size={20} aria-hidden /><span><b>{goal} questões por dia</b><em>Cerca de {Math.round(goal * 0.8)} min</em></span></li>
+            </ul>
+            <div className="ob-note"><Sparkles size={18} aria-hidden /><span><b>Primeira experiência</b><br /><span className="ob-muted">3 questões, 2 minutos. Vês logo a tua nota estimada.</span></span></div>
+            <div className="ob-f">
+              <button type="button" onClick={abrirPrimeira} className="ob-go">Fazer as 3 primeiras questões <ArrowRight size={18} aria-hidden /></button>
+              <button type="button" onClick={irParaPainel} className="ob-sec">Agora não</button>
+            </div>
+          </section>
+        </>
       )}
 
       <MiniModal open={pronto} onClose={irParaPainel} title="Tudo pronto. Queres praticar agora?">

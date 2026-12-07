@@ -9,7 +9,7 @@ import { estadoDoPlano } from '@/lib/plano'
 export type TipoGasto = 'dica' | 'jonas'
 export type SaldoCreditos = { total: number; usados: number; restante: number; pro: boolean; renovaEm: string }
 
-async function ehPro(userId: string): Promise<boolean> {
+export async function ehPro(userId: string): Promise<boolean> {
   const sub = (await pool.query(`SELECT status, current_period_end FROM subscriptions WHERE user_id = $1`, [userId])).rows[0]
   return estadoDoPlano(sub?.status, sub?.current_period_end ? new Date(sub.current_period_end) : null) === 'ativo'
 }

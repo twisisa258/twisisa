@@ -18,9 +18,9 @@ export function ModeTiles({ modes }: { modes: AttemptMode[] }) {
         const Icon = MODO_UI[mode].icon
         return (
           <li key={mode} className="pb-[10px]">
-            <Link href={`/aluno/simulador?m=${mode}`} className={`relative flex h-[100px] flex-col items-center justify-center gap-2 rounded-[18px] text-center no-underline transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca ${CORES[mode]}`}>
+            <Link href={`/aluno/simulador?m=${mode}`} className={`relative flex h-[76px] flex-col items-center justify-center gap-2 rounded-[18px] text-center no-underline transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marca ${CORES[mode]}`}>
               {mode === 'pratica' && <span className="absolute right-2.5 top-2.5 rounded-full bg-[#0f5236] px-2.5 py-0.5 text-[11px] font-bold text-white">Popular</span>}
-              <Icon size={34} aria-hidden="true" />
+              <Icon size={30} aria-hidden="true" />
               <span className="text-[17px] font-bold leading-5">{MODE_META[mode].label}</span>
             </Link>
           </li>
