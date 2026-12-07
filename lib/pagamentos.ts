@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
+import type { PoolClient } from 'pg'
 import { pool } from '@/lib/db'
 import { AppError } from '@/lib/action-result'
 import { PRODUTOS, isProduto, normalizarMsisdn, novoFimPro, passeValidoAte, type ProdutoId } from '@/lib/negocio'
@@ -144,7 +145,7 @@ export async function aplicarCobranca(orderId: string, cobranca: Cobranca): Prom
   }
 }
 
-type Cliente = Awaited<ReturnType<typeof pool.connect>>
+type Cliente = PoolClient
 
 async function concederPro(client: Cliente, order: LinhaEncomenda) {
   const agora = new Date()
