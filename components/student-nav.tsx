@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BookOpen, Bookmark, ChartNoAxesColumn, ClipboardCheck, Flame, LayoutDashboard, Library, Settings, Sparkles, Trophy, UserRound } from 'lucide-react'
+import { BookOpen, Bookmark, ChartNoAxesColumn, CircleHelp, GraduationCap, Swords, ClipboardCheck, Flame, LayoutDashboard, Library, Settings, Sparkles, Trophy, UserRound } from 'lucide-react'
 
 // Menu único do estudante: o lateral do computador (AlunoAside) e a gaveta do telemóvel (StudentMobileSidebar) usam esta mesma lista,
 // por isso todas as páginas têm as mesmas ligações, na mesma ordem e com a página atual marcada.
@@ -10,9 +10,11 @@ export const MAIN = [
   { href: '/aluno', label: 'Hoje', icon: LayoutDashboard, exact: true },
   { href: '/aluno/simulador', label: 'Treinar', icon: ClipboardCheck },
   { href: '/biblioteca/exames', label: 'Exames', icon: BookOpen },
+  { href: '/aluno/cursos', label: 'Cursos', icon: GraduationCap },
   { href: '/aluno/progresso', label: 'Progresso', icon: ChartNoAxesColumn },
   { href: '/aluno/desafios', label: 'Desafios', icon: Flame },
   { href: '/aluno/ranking', label: 'Ranking', icon: Trophy },
+  { href: '/aluno/duelo', label: 'Duelo', icon: Swords },
   { href: '/aluno/jonas', label: 'Jonas', icon: Sparkles },
 ] as const
 
@@ -24,6 +26,7 @@ export const SAVED = [
 
 export const PERSONAL = [
   { href: '/aluno/perfil', label: 'Eu', icon: UserRound },
+  { href: '/aluno/ajuda', label: 'Ajuda e feedback', icon: CircleHelp },
   { href: '/aluno/definicoes', label: 'Definições', icon: Settings, also: ['/aluno/plano'] },
 ] as const
 

@@ -3,7 +3,7 @@ import { notaEstimada, type NotaEstimada, type SubjectLike } from '@/lib/nota-es
 
 // Dados do ecrã Progresso: nota por semana (últimas 6), disciplinas e temas mais fracos. Tudo vem das respostas (attempt_items).
 export type SemanaNota = { rotulo: string; nota: number | null }
-export type TemaFraco = { nome: string; acerto: number }
+export type TemaFraco = { nome: string; acerto: number; temaId: string; disciplinaId: string; disciplina: string }
 
 export async function notasPorSemana(userId: string): Promise<SemanaNota[]> {
   const { rows } = await pool.query(
@@ -39,12 +39,12 @@ export async function disciplinasDoAluno(userId: string): Promise<SubjectLike[]>
 export async function temasMaisFracos(userId: string, limite = 3): Promise<TemaFraco[]> {
   try {
     const { rows } = await pool.query(
-      `SELECT t.name, round(100.0 * count(*) FILTER (WHERE i.is_correct) / count(*))::int AS acerto
-       FROM attempt_items i JOIN attempts a ON a.id = i.attempt_id JOIN questions q ON q.id = i.question_id JOIN topics t ON t.id = q.topic_id
-       WHERE a.user_id = $1 AND i.is_correct IS NOT NULL GROUP BY t.id, t.name HAVING count(*) >= 5 ORDER BY acerto ASC LIMIT $2`,
+      `SELECT t.id AS tema_id, t.name, s.id AS disc_id, s.name AS disc_name, round(100.0 * count(*) FILTER (WHERE i.is_correct) / count(*))::int AS acerto
+       FROM attempt_items i JOIN attempts a ON a.id = i.attempt_id JOIN questions q ON q.id = i.question_id JOIN topics t ON t.id = q.topic_id JOIN library_subjects s ON s.id = q.subject_id
+       WHERE a.user_id = $1 AND i.is_correct IS NOT NULL GROUP BY t.id, t.name, s.id, s.name HAVING count(*) >= 5 ORDER BY acerto ASC LIMIT $2`,
       [userId, limite],
     )
-    return rows.map((r) => ({ nome: r.name as string, acerto: r.acerto as number }))
+    return rows.map((r) => ({ nome: r.name as string, acerto: r.acerto as number, temaId: r.tema_id as string, disciplinaId: r.disc_id as string, disciplina: r.disc_name as string }))
   } catch (error) {
     console.error('[PROGRESSO] temas', error)
     return []

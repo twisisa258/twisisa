@@ -41,3 +41,9 @@
 - Datas de exame e Integrado por instituição (ainda sem ecrã de admin). Exemplo:
   `UPDATE institutions SET exam_date = '2027-01-23', has_integrado = true WHERE short_name = 'UEM';`
 - Cartão «Duelo» e dicas (50) continuam por fazer.
+
+## Passo 5 (páginas novas)
+- Migrações 0048 (feedback), 0049 (duelo), 0050 (módulos Estudo temático e Duelo ativos). Correr `npm run migrate`.
+- Novas páginas: `/aluno/ajuda` (FAQ + feedback real), `/aluno/cursos`, `/aluno/estudo` (só Pro), `/aluno/duelo` e `/duelo/[token]` (público: convidados jogam sem conta).
+- Duelo: 10 questões iguais para dois jogadores, resposta verificada no servidor, link válido 48 h. 3 convidados que criam conta e respondem a 10 questões = +7 dias de Pro (tecto 30 dias), atribuído ao abrir o Duelo.
+- Ainda por fazer: Integrado (prova), ecrã de feedback na administração, remover a 10ª/12ª por completo.

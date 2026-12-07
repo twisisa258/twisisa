@@ -16,8 +16,8 @@ export const EXAM_MODULES = [
   { key: 'modo-rapido', label: 'Modo rápido', description: 'Sessões curtas e cronometradas.', phase: 4, ready: true },
   { key: 'simulados', label: 'Simulador', description: 'Prova completa, com tempo e nota final.', phase: 5, ready: true },
   { key: 'revisar-erros', label: 'Revisar erros', description: 'Refazer as questões erradas.', phase: 5, ready: true },
-  { key: 'estudo-tematico', label: 'Estudo temático', description: 'Estudar pelos temas mais fracos.', phase: 7, ready: false },
-  { key: 'modo-duelo', label: 'Modo duelo', description: 'Desafio entre dois estudantes em tempo real.', phase: 9, ready: false },
+  { key: 'estudo-tematico', label: 'Estudo temático', description: 'Estudar pelos temas mais fracos.', phase: 7, ready: true },
+  { key: 'modo-duelo', label: 'Modo duelo', description: 'Desafio de 10 questões entre dois amigos, com ou sem conta.', phase: 9, ready: true },
   { key: 'teste-vocacional', label: 'Descobre o teu curso', description: 'Responde a perguntas curtas e vê cursos que combinam contigo.', phase: 9, ready: true },
   { key: 'historico', label: 'Histórico', description: 'Resultados e progresso do aluno.', phase: 4, ready: true },
 ] as const

@@ -78,9 +78,9 @@ export default async function ProgressoPage() {
         )}
 
         <section className="sf relative overflow-hidden p-4" aria-label="Temas mais fracos">
-          <b>Temas mais fracos</b>
+          <div className="flex items-center justify-between"><b>Temas mais fracos</b>{pro && <Link href="/aluno/estudo" className="text-[13px] font-bold text-marca no-underline">Treinar temas</Link>}</div>
           <div className={`mt-2.5 grid gap-2.5 ${pro ? '' : 'select-none opacity-40 blur-[3px]'}`} aria-hidden={!pro}>
-            {(pro && fracos.length > 0 ? fracos : [{ nome: 'Tema 1', acerto: 41 }, { nome: 'Tema 2', acerto: 52 }, { nome: 'Tema 3', acerto: 58 }]).map((t) => (
+            {(pro && fracos.length > 0 ? fracos : [{ nome: 'Tema 1', acerto: 41 }, { nome: 'Tema 2', acerto: 52 }, { nome: 'Tema 3', acerto: 58 }] as { nome: string; acerto: number }[]).map((t) => (
               <div key={t.nome} className="flex items-center"><span className="flex-1">{t.nome}</span><b>{t.acerto}%</b></div>
             ))}
           </div>

@@ -52,10 +52,9 @@ export function Numeros({ sequencia, integrado, acertos }: { sequencia: number |
 
 export function OutrosServicos({ estudo, duelo }: { estudo: 'active' | 'soon' | null; duelo: 'active' | 'soon' | null }) {
   const itens: { icon: LucideIcon; rotulo: string; href: string | null; cor: string }[] = [{ icon: BookOpen, rotulo: 'Exames', href: '/biblioteca/exames', cor: 'text-marca' }]
-  // Ainda não há página para estes dois: mostram-se como «Em breve», sem ligação.
-  if (estudo) itens.push({ icon: Layers, rotulo: 'Estudo temático', href: null, cor: 'text-ajuda' })
-  if (duelo) itens.push({ icon: Swords, rotulo: 'Modo duelo', href: null, cor: 'text-aviso' })
-  itens.push({ icon: Sparkles, rotulo: 'Jonas', href: '/aluno/jonas', cor: 'text-assistente' })
+  if (estudo) itens.push({ icon: Layers, rotulo: 'Estudo temático', href: estudo === 'active' ? '/aluno/estudo' : null, cor: 'text-marca' })
+  if (duelo) itens.push({ icon: Swords, rotulo: 'Modo duelo', href: duelo === 'active' ? '/aluno/duelo' : null, cor: 'text-marca' })
+  itens.push({ icon: Sparkles, rotulo: 'Jonas', href: '/aluno/jonas', cor: 'text-marca' })
   const caixa = 'flex h-[88px] flex-col items-center justify-center gap-1 rounded-2xl border border-linha bg-white text-center text-[14px] font-semibold text-texto no-underline'
   return (
     <section aria-label="Outros serviços">
