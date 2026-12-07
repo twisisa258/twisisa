@@ -38,6 +38,10 @@ import { MetaHero, Numeros, OutrosServicos, UltimasAtividades, type Atividade } 
 import { getHistory, getSimulatorHub } from '@/lib/simulator'
 import { PLANO, PRECO_PROMO_MT } from '@/lib/plano'
 import { requireStudent } from '@/lib/require-student'
+import { capacidadesDaInstituicao } from '@/lib/instituicao-capacidades'
+import { saldoCreditos } from '@/lib/creditos'
+import { ProvaEmCurso } from '@/components/aluno/inicio/prova-em-curso'
+import { ChipCreditos } from '@/components/aluno/inicio/chip-creditos'
 
 export const dynamic = 'force-dynamic'
 
@@ -185,6 +189,7 @@ export default async function StudentPage({ searchParams }: { searchParams: Prom
   ])
   const acertos = hub && hub.stats.answered > 0 ? Math.round((hub.stats.correct / hub.stats.answered) * 100) : null
   const sigla = track === 'admissao' && institution.ok ? institution.value : null
+  const [capacidades, creditos] = await Promise.all([capacidadesDaInstituicao(profile?.institutionId ?? null), saldoCreditos(session.user.id).catch(() => null)])
   const contexto = [sigla, desafios?.course?.name].filter(Boolean).join(' · ') || chipLabel
   const atividades: Atividade[] = (historico?.entries ?? []).slice(0, 3).map((item) => ({ kind: 'sessao', id: item.id, mode: item.mode, subject: item.subject, total: item.total, correct: item.correct, at: new Date(item.finishedAt) }))
   if (last) atividades.push({ kind: 'material', id: `material:${last.id}`, title: last.title, href: fileHref(last.id), at: new Date(last.at) })
@@ -195,8 +200,11 @@ export default async function StudentPage({ searchParams }: { searchParams: Prom
   // Candidatos ao único aviso do Início, já por prioridade (notificações e instalar juntam-se no aparelho).
   const avisos: AvisoInicio[] = []
   const sessao = hub?.open[0]
-  if (sessao) avisos.push({ id: `sessao:${sessao.id}`, icon: 'sessao', title: `Sessão em curso: ${MODE_META[sessao.mode].label}`, text: `${sessao.answered} de ${sessao.total} questões`, href: `/aluno/simulador/sessao/${sessao.id}`, cta: 'Continuar' })
-  else if (resume && resume.kind !== 'material') avisos.push({ id: `retomar:${resume.href}`, icon: 'sessao', title: `Continuar: ${resume.title}`, text: `${resume.answered} de ${resume.total}`, href: resume.href, cta: 'Continuar' })
+  const emCurso = sessao
+    ? { titulo: MODE_META[sessao.mode].label, feitas: sessao.answered, total: sessao.total, href: `/aluno/simulador/sessao/${sessao.id}` }
+    : resume && resume.kind !== 'material'
+      ? { titulo: resume.title, feitas: resume.answered, total: resume.total, href: resume.href }
+      : null
   const comunicados = [...anuncios].sort((a, b) => Number(b.tone === 'aviso') - Number(a.tone === 'aviso'))
   for (const item of comunicados) avisos.push({ id: `anuncio:${item.id}`, icon: item.tone === 'aviso' ? 'urgente' : 'anuncio', title: item.title, text: item.body ?? undefined, href: `/aluno/anuncios/${item.id}`, cta: 'Ver detalhes' })
   if (track) avisos.push({ id: 'novidade:kit-v2', icon: 'novidade', title: 'Novo nas questões: o Kit de ferramentas', text: 'Dicas sem spoiler, questão parecida e estudar depois.', href: '/aluno/simulador', cta: 'Experimentar' })
@@ -222,6 +230,7 @@ export default async function StudentPage({ searchParams }: { searchParams: Prom
                   <span className={cn('block text-[13px] font-bold leading-[16px] text-marca', activity ? 'truncate' : 'line-clamp-2')}>{greeting}</span>
                   {activity && <span className="block truncate text-[11px] leading-[14px] text-texto-2">{activity}</span>}
                 </div>
+                {creditos && <ChipCreditos restante={creditos.restante} total={creditos.total} pro={creditos.pro} />}
                 <Link
                   href="/aluno/percurso"
                   aria-label={`Mudar percurso: ${contexto}`}
@@ -236,9 +245,10 @@ export default async function StudentPage({ searchParams }: { searchParams: Prom
                 <CursoGate courses={gateCourses} initialCourseId={gate.need === 'combinacao' ? gate.courseId : null} initialCombos={gateCombos} orientacaoHref={gateOrientacao} next={next || null} forcarAbrir={Boolean(params.curso)} />
               ) : (
                 <>
+                  {emCurso && <ProvaEmCurso {...emCurso} />}
                   <AvisoUnico items={avisos} publicKey={process.env.VAPID_PUBLIC_KEY ?? ''} />
-                  {desafios && <MetaHero goal={desafios.goal} answered={desafios.todayAnswered} contexto={contexto} />}
-                  <Numeros sequencia={desafios ? desafios.streak.current : null} integrado={sigla === 'UEM'} acertos={acertos} />
+                  {desafios && !emCurso && <MetaHero goal={desafios.goal} answered={desafios.todayAnswered} contexto={contexto} />}
+                  <Numeros sequencia={desafios ? desafios.streak.current : null} integrado={capacidades.integrado} acertos={acertos} />
                   {modos.length > 0 && (
                     <section aria-label="Treinar agora">
                       <h2 className="mb-2 ml-1 text-[15px] font-bold text-texto [font-family:inherit]">Treinar agora</h2>

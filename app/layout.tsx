@@ -4,6 +4,7 @@ import { JsonLd } from '@/components/json-ld'
 import { FeedbackProvider } from '@/components/feedback-provider'
 import { GoogleAnalytics } from '@/components/google-analytics'
 import { CookieCard } from '@/components/cookies/cookie-card'
+import { BarraCarregamento } from '@/components/shell/barra-carregamento'
 import { ThemeScript } from '@/components/shell/theme-script'
 import { OG_IMAGE, SITE_DESCRIPTION, SITE_LOCALE, SITE_NAME, SITE_TITLE, SITE_URL, siteJsonLd } from '@/lib/seo'
 import './globals.css'
@@ -73,6 +74,7 @@ export default function RootLayout({
       </head>
       <body className="antialiased">
         <JsonLd data={siteJsonLd} />
+        <BarraCarregamento />
         <FeedbackProvider>{children}</FeedbackProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
         <GoogleAnalytics />

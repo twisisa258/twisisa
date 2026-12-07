@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Clock, Info, Trophy } from 'lucide-react'
+import { CalendarDays, Clock, Info, Trophy } from 'lucide-react'
 import { eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { studentProfiles } from '@/lib/db/schema'
@@ -103,8 +103,8 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
             <Segmentado
               label="Período"
               items={[
-                { href: '/aluno/ranking?p=semana', label: 'Semana', active: period === 'semana' },
-                { href: '/aluno/ranking?p=geral', label: 'Geral', active: period === 'geral' },
+                { href: '/aluno/ranking?p=semana', label: 'Esta semana', icon: CalendarDays, active: period === 'semana' },
+                { href: '/aluno/ranking?p=geral', label: 'Geral', icon: Trophy, active: period === 'geral' },
               ]}
             />
             {period === 'semana' && (
@@ -131,19 +131,16 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
                 Estás fora do ranking. <Link href="/aluno/perfil" className="font-semibold text-marca underline-offset-2 hover:underline">Voltar a aparecer no perfil</Link>
               </p>
             ) : me ? (
-              <section aria-label="A tua posição" className="sf-noite p-5">
-                <div className="flex items-end justify-between gap-4">
-                  <div>
-                    <p className="text-[13px] font-medium text-white/75">A tua posição</p>
-                    <p className="num mt-1 text-[44px] font-semibold leading-none tracking-[-0.05em]">#{me.position}</p>
-                  </div>
-                  <p className="num text-right text-[17px] font-semibold leading-6">
-                    {formatPoints(me.points)} pts
-                    <span className="block text-[12px] font-normal text-white/70">{me.correct} {me.correct === 1 ? 'certa' : 'certas'}</span>
+              <section aria-label="A tua posição" className="sf flex items-center justify-between gap-4 bg-marca-suave p-4">
+                <div className="flex items-baseline gap-3">
+                  <p className="num text-[34px] font-semibold leading-none tracking-[-0.05em] text-marca">#{me.position}</p>
+                  <p className="text-[13px] leading-5 text-texto-2">
+                    {me.missing === null ? 'Estás no topo.' : `Faltam ${formatPoints(me.missing)} pts para subires.`}
                   </p>
                 </div>
-                <p className="mt-4 rounded-xl bg-white/10 px-3 py-2.5 text-[13px] leading-5 text-white/90">
-                  {me.missing === null ? 'Estás no topo.' : `Faltam ${formatPoints(me.missing)} pts para subires.`}
+                <p className="num shrink-0 text-right text-[15px] font-semibold leading-5 text-texto">
+                  {formatPoints(me.points)} pts
+                  <span className="block text-[12px] font-normal text-texto-2">{me.correct} {me.correct === 1 ? 'certa' : 'certas'}</span>
                 </p>
               </section>
             ) : rows.length > 0 ? (

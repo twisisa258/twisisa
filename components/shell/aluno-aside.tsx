@@ -6,6 +6,7 @@ import { BlocoPlus } from '@/components/plano/bloco-plus'
 import { SeloPlus } from '@/components/plano/selo-plus'
 import type { BlocoMenu } from '@/lib/plano'
 import { SignOutButton } from '@/components/sign-out-button'
+import { NavFlutuante } from '@/components/shell/nav-flutuante'
 import { ShellLogo } from '@/components/shell/logo'
 import { StudentNavGroups } from '@/components/student-nav'
 import { useSession } from '@/lib/auth-client'
@@ -13,6 +14,8 @@ import { useSession } from '@/lib/auth-client'
 // Menu lateral do aluno (computador, a partir de 900 px). Um só, em todas as páginas.
 export function AlunoAside({ firstName, image = null, plus = false, bloco = null }: { firstName: string; image?: string | null; plus?: boolean; bloco?: BlocoMenu | null }) {
   return (
+    <>
+    <NavFlutuante />
     <aside className="sh-aside" aria-label="Menu do aluno">
       <ShellLogo href="/aluno" className="sh-aside-brand" />
       {bloco && <BlocoPlus bloco={bloco} />}
@@ -26,6 +29,7 @@ export function AlunoAside({ firstName, image = null, plus = false, bloco = null
         <SignOutButton />
       </div>
     </aside>
+    </>
   )
 }
 

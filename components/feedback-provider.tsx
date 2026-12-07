@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { CircleAlert, CircleCheck } from 'lucide-react'
 
 type Kind = 'success' | 'error'
@@ -37,56 +37,18 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
 }
 
 function FeedbackDialog({ feedback, onClose }: { feedback: Feedback; onClose: () => void }) {
-  const titleId = useId()
-  const messageId = useId()
-  const buttonRef = useRef<HTMLButtonElement>(null)
   const isError = feedback.kind === 'error'
-
-  // Foco no botão ao abrir e de volta ao elemento anterior ao fechar; Escape fecha; a página não desloca por baixo.
+  // Aviso curto, sem bloquear a página: o sucesso fecha sozinho; o erro fica mais tempo para dar para ler.
   useEffect(() => {
-    const previousFocus = document.activeElement as HTMLElement | null
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    buttonRef.current?.focus()
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = previousOverflow
-      previousFocus?.focus?.()
-    }
-  }, [onClose])
-
-  // Sucesso fecha sozinho; o erro fica até ser fechado, para dar tempo de ler.
-  useEffect(() => {
-    if (isError) return
-    const timer = window.setTimeout(onClose, SUCCESS_AUTO_CLOSE_MS)
+    const timer = window.setTimeout(onClose, isError ? 7000 : SUCCESS_AUTO_CLOSE_MS)
     return () => window.clearTimeout(timer)
   }, [isError, onClose, feedback])
-
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center p-4 sm:items-center">
-      <button type="button" tabIndex={-1} aria-label="Fechar" onClick={onClose} className="absolute inset-0 cursor-default bg-[#202923]/50 animate-in fade-in motion-reduce:animate-none" />
-      <div
-        role={isError ? 'alertdialog' : 'dialog'}
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={messageId}
-        className="relative w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-xl animate-in fade-in zoom-in-95 slide-in-from-bottom-4 motion-reduce:animate-none"
-      >
-        <span className={`mx-auto flex size-12 items-center justify-center rounded-full ${isError ? 'bg-erro-suave text-erro-texto' : 'bg-superficie-2 text-marca'}`}>
-          {isError ? <CircleAlert size={26} /> : <CircleCheck size={26} />}
-        </span>
-        <h2 id={titleId} className="mt-4 text-lg font-semibold text-texto">{feedback.title}</h2>
-        <p id={messageId} className="mt-1.5 text-sm leading-6 text-texto-2">{feedback.message}</p>
-        <button
-          ref={buttonRef}
-          type="button"
-          onClick={onClose}
-          className={`mt-5 inline-flex h-11 w-full items-center justify-center rounded-full px-5 text-sm font-semibold text-white ${isError ? 'bg-erro-texto hover:bg-[#7f2626]' : 'bg-marca hover:bg-marca-escura'}`}
-        >
-          {isError ? 'Fechar' : 'Ok'}
-        </button>
+    <div className="tw-toasts" aria-live={isError ? 'assertive' : 'polite'}>
+      <div className="tw-toast" data-kind={feedback.kind} role={isError ? 'alert' : 'status'}>
+        {isError ? <CircleAlert size={20} aria-hidden /> : <CircleCheck size={20} aria-hidden />}
+        <span><b>{feedback.title}</b>{feedback.message}</span>
+        <button type="button" onClick={onClose} aria-label="Fechar aviso">Ok</button>
       </div>
     </div>
   )

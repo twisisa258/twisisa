@@ -45,7 +45,7 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Pr
     if (track === 'admissao') {
       const lista = await listStudentInstitutions()
       institutionName = lista.find((item) => item.id === institutionId)?.shortName ?? null
-      instituicoes = lista.map((item) => item.shortName).filter((nome) => nome === 'UEM' || nome === 'UP')
+      instituicoes = lista.map((item) => item.shortName)
     }
   } catch (error) {
     failed = true

@@ -1,8 +1,8 @@
-// Medalha de ouro, prata ou bronze: fita, disco metálico e o número do lugar.
+// Medalha do 1.º, 2.º e 3.º lugar (tons de verde da marca, sem dourado): fita, disco metálico e o número do lugar.
 const METAL = {
-  1: { claro: '#fff0b3', medio: '#f2c14e', escuro: '#b7791f', aro: '#8a5a12', fita: ['#1d4d41', '#2f7260'] },
-  2: { claro: '#ffffff', medio: '#cfd6dd', escuro: '#8d99a6', aro: '#5f6b78', fita: ['#1d4d41', '#2f7260'] },
-  3: { claro: '#fbe0c4', medio: '#dba06a', escuro: '#a8642b', aro: '#7a4515', fita: ['#1d4d41', '#2f7260'] },
+  1: { claro: '#d9f5e8', medio: '#5fd0a3', escuro: '#2f8f6b', aro: '#14352c', fita: ['#1d4d41', '#2f7260'] },
+  2: { claro: '#eef7f2', medio: '#a9d6c0', escuro: '#5f9c82', aro: '#1d4d41', fita: ['#1d4d41', '#2f7260'] },
+  3: { claro: '#f4f9f6', medio: '#c9e2d6', escuro: '#87b6a0', aro: '#2f6b57', fita: ['#1d4d41', '#2f7260'] },
 } as const
 
 export function Medalha({ lugar, size = 30 }: { lugar: 1 | 2 | 3; size?: number }) {

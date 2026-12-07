@@ -27,3 +27,8 @@
 - Unidade do valor (MT ou centavos).
 - Se exigem NUIT e quais as taxas.
 - O build Next e a migração SQL não foram executados neste ambiente: correr `npm run build` e `npm run migrate` num ambiente de teste primeiro.
+
+## Passo 3 (visual)
+- Migração 0046: `institutions.has_integrado` e `exam_date` (a UEM mantém o Integrado). Correr `npm run migrate`.
+- Sem dourado (token `--conquista` agora é verde-menta), toasts em vez de janelas, barra fina de carregamento, navegação flutuante (telemóvel), Ranking com foto de fundo, cartão «Em curso» e chip de créditos no Início, cartão Pro quando os créditos acabam (Jonas).
+- Ainda por fazer: onboarding novo, editar `has_integrado`/`exam_date` na administração, Duelo com convidados, dicas (50), Simulador por disciplinas.

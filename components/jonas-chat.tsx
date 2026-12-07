@@ -1,5 +1,6 @@
 'use client'
 
+import { CartaoPro, semCreditos } from '@/components/plano/cartao-pro'
 import Link from 'next/link'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowUp, PanelLeft, RotateCcw, Square, SquarePen, X } from 'lucide-react'
@@ -356,7 +357,8 @@ export function JonasChat({ firstName, trackLabel, subjects, initialConversation
             {showJump && !empty && (
               <button type="button" onClick={jumpToEnd} aria-label="Ir para o fim da conversa" className="absolute -top-11 left-1/2 flex size-9 -translate-x-1/2 items-center justify-center rounded-full bg-white text-marca shadow-[0_2px_10px_rgba(20,50,40,0.18)] ring-1 ring-black/[0.05]"><ArrowDown size={17} aria-hidden="true" /></button>
             )}
-            {error && (
+            {error && semCreditos(error) && <CartaoPro className="mb-2" />}
+            {error && !semCreditos(error) && (
               <div role="alert" className="mb-2 flex items-center gap-2 rounded-2xl bg-erro-suave py-2 pl-4 pr-2 text-[13.5px] text-erro-texto">
                 <span className="min-w-0 flex-1">{error}</span>
                 {!streaming && <button type="button" onClick={retry} className="h-8 shrink-0 rounded-full bg-white px-3 text-[12.5px] font-semibold text-erro-texto">Tentar de novo</button>}

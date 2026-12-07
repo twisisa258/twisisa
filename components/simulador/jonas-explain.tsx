@@ -1,5 +1,6 @@
 'use client'
 
+import { CartaoPro, semCreditos } from '@/components/plano/cartao-pro'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUp, Lightbulb, RotateCcw, Sparkles, X } from 'lucide-react'
 import { RichText } from '@/components/jonas/rich-text'
@@ -173,7 +174,8 @@ export function JonasExplainSheet({ attemptId, position, open, onClose, official
             </div>
           )}
 
-          {error && (
+          {error && semCreditos(error) && <CartaoPro className="mt-3" />}
+          {error && !semCreditos(error) && (
             <div role="alert" className="mt-3 flex items-center gap-2 rounded-2xl bg-erro-suave py-2 pl-4 pr-2 text-[13.5px] text-erro-texto">
               <span className="min-w-0 flex-1">{error}</span>
               {!streaming && <button type="button" onClick={retry} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-white px-3 text-[12.5px] font-semibold"><RotateCcw size={12} aria-hidden="true" />Tentar de novo</button>}
