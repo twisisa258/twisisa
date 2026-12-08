@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { pool } from '@/lib/db'
 import { getAdminUser } from '@/lib/admin'
+import { apagarQuestoes } from '@/lib/apagar-questoes'
 import { logAdminAction } from '@/lib/admin-audit'
 import { AppError, runAction, type ActionResult } from '@/lib/action-result'
 import { isUniqueViolation } from '@/lib/pg-errors'
@@ -107,4 +108,57 @@ export async function moveVariant(formData: FormData): Promise<ActionResult> {
     }
     refresh()
   }, 'Não foi possível mudar a ordem. Tenta outra vez.')
+}
+
+// Apagar mesmo: a variante e todas as questões dela (publicadas, rascunhos e arquivadas), com os dados que dependem delas.
+export async function deleteVariantWithQuestions(formData: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const admin = await requireAdmin()
+    const subjectId = text(formData, 'subjectId')
+    const variant = text(formData, 'variant')
+    if (!subjectId || !variant) throw new AppError('Pedido inválido.')
+    if (text(formData, 'confirmacao').toUpperCase() !== 'APAGAR') throw new AppError('Escreve APAGAR para confirmar.')
+    const client = await pool.connect()
+    let removidas = 0
+    try {
+      await client.query('BEGIN')
+      removidas = await apagarQuestoes(client, { subjectId, variante: variant })
+      await client.query('DELETE FROM subject_variants WHERE subject_id = $1 AND name = $2', [subjectId, variant])
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK')
+      throw error
+    } finally {
+      client.release()
+    }
+    await logAdminAction(admin, 'variant.delete_all', 'variant', `${subjectId}:${variant}`, { removidas })
+    refresh()
+    return `Variante e ${removidas} ${removidas === 1 ? 'questão apagadas' : 'questões apagadas'}.`
+  }, 'Não foi possível apagar a variante. Tenta outra vez.')
+}
+
+// Disciplinas sem variante (ou as questões sem variante): apaga todas as questões.
+export async function deleteSubjectQuestions(formData: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const admin = await requireAdmin()
+    const subjectId = text(formData, 'subjectId')
+    const modo = text(formData, 'modo')
+    if (!subjectId || (modo !== 'todas' && modo !== 'sem_variante')) throw new AppError('Pedido inválido.')
+    if (text(formData, 'confirmacao').toUpperCase() !== 'APAGAR') throw new AppError('Escreve APAGAR para confirmar.')
+    const client = await pool.connect()
+    let removidas = 0
+    try {
+      await client.query('BEGIN')
+      removidas = await apagarQuestoes(client, { subjectId, variante: modo === 'todas' ? 'todas' : null })
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK')
+      throw error
+    } finally {
+      client.release()
+    }
+    await logAdminAction(admin, 'question.delete_all', 'subject', subjectId, { modo, removidas })
+    refresh()
+    return `${removidas} ${removidas === 1 ? 'questão apagada' : 'questões apagadas'}.`
+  }, 'Não foi possível apagar as questões. Tenta outra vez.')
 }

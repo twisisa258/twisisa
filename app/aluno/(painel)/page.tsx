@@ -30,6 +30,8 @@ import { listInstitutionCourses } from '@/lib/target-course'
 import { getVisibleModules } from '@/lib/exam-modules'
 import { ORIENTACAO_HREF, ORIENTACAO_MODULE_KEY } from '@/lib/orientacao'
 import { Fechavel } from '@/components/aluno/fechavel'
+import { BoasVindasModal } from '@/components/aluno/boas-vindas/boas-vindas-modal'
+import { linkGrupoWhatsapp } from '@/lib/definicoes'
 import { ParaHoje, buildPlan } from '@/components/aluno/plano-hoje'
 import { markCounts } from '@/lib/kit'
 import { ModeTiles } from '@/components/simulador/mode-tiles'
@@ -104,6 +106,11 @@ export default async function StudentPage({ searchParams }: { searchParams: Prom
     .limit(1)
 
   const firstName = session.user.name.split(' ')[0]
+  // Boas-vindas só na primeira entrada (depois do onboarding); a falha da consulta nunca derruba o painel.
+  const boasVindas = profile
+    ? await pool.query(`SELECT boas_vindas_em IS NULL AS nova FROM student_profiles WHERE user_id = $1`, [session.user.id]).then((r) => Boolean(r.rows[0]?.nova)).catch(() => false)
+    : false
+  const linkGrupo = boasVindas ? await linkGrupoWhatsapp() : null
   const plus = await hasPlus(session.user.id)
   const bloco = await getBlocoPlus(session.user.id, new Date(session.user.createdAt).getTime())
   const sugestoes = PAGAMENTO_ATIVO && !plus ? await sugestoesPlusAtivas(session.user.id) : false
@@ -224,6 +231,7 @@ export default async function StudentPage({ searchParams }: { searchParams: Prom
   return (
     <main id="conteudo" className="min-h-screen max-w-full overflow-x-hidden bg-fundo text-texto" style={{ fontFamily: "'DM Sans', system-ui, sans-serif" }}>
       <UrlFeedback />
+      {boasVindas && <BoasVindasModal nome={firstName} linkGrupo={linkGrupo} />}
       <div className="sh-app">
         <AlunoAside firstName={firstName} image={session.user.image ?? null} plus={plus} bloco={bloco} />
         <div className="sh-main min-w-0 overflow-x-clip leading-[normal]">

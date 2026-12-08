@@ -231,7 +231,7 @@ export function QuestionForm({
   const resumoConfig = [
     track === 'admissao' ? (institutions.find((item) => item.value === institutionId)?.label ?? '').split(' · ')[0] : track ? `${track}ª classe` : '',
     subjects.find((item) => item.id === subjectId)?.name ?? '',
-    variantEnviada ? `Variante ${variantEnviada}` : '',
+    variantEnviada ? `${subjects.find((item) => item.id === subjectId)?.name ?? ''} ${variantEnviada}`.trim() : '',
     topics.find((item) => item.id === topicId)?.name ?? '',
   ].filter(Boolean).join(' · ')
   function mudarConfig(parcial: Partial<{ track: string; institutionId: string; subjectId: string; topicId: string; variant: string }>) {

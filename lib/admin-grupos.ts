@@ -11,7 +11,7 @@ export const GRUPOS_ADMIN: GrupoAdmin[] = [
   { id: 'publicacao', titulo: 'Publicação', descricao: 'O que os alunos leem fora do Simulador.', hrefs: ['/admin/temas-principais', '/admin/anuncios'] },
   { id: 'catalogo', titulo: 'Catálogo', descricao: 'As instituições, os cursos, as disciplinas e a classificação.', fechado: true, hrefs: ['/admin/instituicoes', '/admin/cursos', '/admin/disciplinas', '/admin/temas', '/admin/variantes', '/admin/classificacao', '/admin/modulos'] },
   { id: 'qualidade', titulo: 'Qualidade', descricao: 'O que os alunos reportam e o que acontece na administração.', hrefs: ['/admin/reportes', '/admin/notificacoes'] },
-  { id: 'sistema', titulo: 'Sistema', descricao: 'O Jonas e quem tem acesso.', hrefs: ['/admin/jonas', '/admin/equipa'] },
+  { id: 'sistema', titulo: 'Sistema', descricao: 'O Jonas e quem tem acesso.', hrefs: ['/admin/jonas', '/admin/definicoes', '/admin/equipa'] },
 ]
 
 export function grupoPorId(id: string): GrupoAdmin | undefined {

@@ -37,6 +37,8 @@ export const MAX_OPTIONS = 5
 
 export type QuestionListItem = {
   id: string
+  subjectId: string
+  variant: string | null
   statement: string
   status: QuestionStatus
   difficulty: string
@@ -70,20 +72,23 @@ export type QuestionDetail = {
 /** Texto sem acentos e em minúsculas no SQL, para a pesquisa («portugues» encontra «Português»). */
 const NORMALIZED = (expr: string) => `translate(lower(${expr}), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')`
 
-export async function listQuestions({ status, term, page, pageSize }: { status: QuestionStatus; term: string; page: number; pageSize: number }) {
+export async function listQuestions({ status, term, page, pageSize, subjectId, variant }: { status: QuestionStatus; term: string; page: number; pageSize: number; subjectId?: string; variant?: string | null }) {
   const like = term ? `%${term.replace(/[\\%_]/g, '\\$&')}%` : null
   const from = `FROM questions q
     JOIN library_subjects s ON s.id = q.subject_id
     LEFT JOIN topics t ON t.id = q.topic_id
     LEFT JOIN institutions i ON i.id = q.institution_id
-    WHERE q.status = $1 AND ($2::text IS NULL OR ${NORMALIZED('q.statement')} LIKE $2 OR ${NORMALIZED('s.name')} LIKE $2 OR ${NORMALIZED("coalesce(t.name, '')")} LIKE $2)`
-  const count = await pool.query(`SELECT count(*)::int AS n ${from}`, [status, like])
+    WHERE q.status = $1 AND ($2::text IS NULL OR ${NORMALIZED('q.statement')} LIKE $2 OR ${NORMALIZED('s.name')} LIKE $2 OR ${NORMALIZED("coalesce(t.name, '')")} LIKE $2)
+      AND ($3::text IS NULL OR q.subject_id = $3)
+      AND ($4::text IS NULL OR ($4 = '' AND q.variant IS NULL) OR q.variant = $4)`
+  const filtros = [subjectId ?? null, variant === undefined ? null : (variant ?? '')]
+  const count = await pool.query(`SELECT count(*)::int AS n ${from}`, [status, like, ...filtros])
   const total = count.rows[0].n as number
   const safePage = Math.min(page, Math.max(1, Math.ceil(total / pageSize)))
   const rows = await pool.query(
-    `SELECT q.id, q.statement, q.status, q.difficulty, q.origin, q.answer_source, q.version, q.exam_year, q.track, s.name AS subject_name, i.short_name AS institution_name
-     ${from} ORDER BY q.updated_at DESC, q.id LIMIT ${pageSize} OFFSET $3`,
-    [status, like, (safePage - 1) * pageSize],
+    `SELECT q.id, q.statement, q.status, q.difficulty, q.origin, q.answer_source, q.version, q.exam_year, q.track, q.variant, q.subject_id, s.name AS subject_name, i.short_name AS institution_name
+     ${from} ORDER BY q.updated_at DESC, q.id LIMIT ${pageSize} OFFSET $5`,
+    [status, like, ...filtros, (safePage - 1) * pageSize],
   )
   const items: QuestionListItem[] = rows.rows.map((row) => ({
     id: row.id,
@@ -95,6 +100,8 @@ export async function listQuestions({ status, term, page, pageSize }: { status: 
     version: row.version,
     examYear: row.exam_year,
     subjectName: row.subject_name,
+    subjectId: row.subject_id,
+    variant: row.variant ?? null,
     scopeLabel: row.track === 'admissao' ? `Admissão · ${row.institution_name ?? '?'}` : (TRACK_LABELS[row.track] ?? '—'),
   }))
   return { total, page: safePage, items }
@@ -180,4 +187,24 @@ export function optionsProblem(options: OptionInput[]): string | null {
   const texts = new Set(options.map((option) => option.body.trim().toLowerCase()))
   if (texts.size !== options.length) return 'Há opções repetidas.'
   return null
+}
+
+export type DisciplinaResumo = { id: string; nome: string; publicadas: number; total: number; variantes: { nome: string; publicadas: number; total: number }[]; semVariante: { publicadas: number; total: number } }
+
+/** Uma linha por disciplina com as questões por variante (para os cards do admin). */
+export async function resumoPorDisciplina(): Promise<DisciplinaResumo[]> {
+  const [subs, vars, cont] = await Promise.all([
+    pool.query(`SELECT id, name FROM library_subjects WHERE core = true ORDER BY name`),
+    pool.query(`SELECT subject_id, name FROM subject_variants ORDER BY subject_id, sort_order, name`),
+    pool.query(`SELECT subject_id, variant, count(*)::int AS total, count(*) FILTER (WHERE status = 'publicada')::int AS publicadas FROM questions GROUP BY subject_id, variant`),
+  ])
+  return subs.rows.map((s) => {
+    const dele = cont.rows.filter((c) => c.subject_id === s.id)
+    const achar = (v: string | null) => dele.find((c) => (c.variant ?? null) === v)
+    const nomes = new Set<string>(vars.rows.filter((v) => v.subject_id === s.id).map((v) => v.name as string))
+    for (const c of dele) if (c.variant) nomes.add(c.variant as string)
+    const variantes = [...nomes].map((nome) => ({ nome, publicadas: achar(nome)?.publicadas ?? 0, total: achar(nome)?.total ?? 0 }))
+    const sem = achar(null)
+    return { id: s.id as string, nome: s.name as string, publicadas: dele.reduce((a, c) => a + c.publicadas, 0), total: dele.reduce((a, c) => a + c.total, 0), variantes, semVariante: { publicadas: sem?.publicadas ?? 0, total: sem?.total ?? 0 } }
+  })
 }

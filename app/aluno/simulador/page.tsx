@@ -115,14 +115,14 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Pr
               ) : mode === 'simulado' ? (
                 <>
                   {(named.length > 0 ? named : [{ name: null, count: catalog?.total ?? 0 }]).map((item) => (
-                    <StartCard key={item.name ?? 'tudo'} mode={mode} subjectId={chosen.id} variant={item.name} title={item.name ?? 'Começar'} disabled={item.count < SIMULADO.questoes} caption={item.count < SIMULADO.questoes ? `Só há ${item.count} de ${SIMULADO.questoes} questões` : '40 questões · 3 horas · sem pausa'} />
+                    <StartCard key={item.name ?? 'tudo'} mode={mode} subjectId={chosen.id} variant={item.name} title={item.name ? `${chosen.name} ${item.name}` : 'Começar'} disabled={item.count < SIMULADO.questoes} caption={item.count < SIMULADO.questoes ? `Só há ${item.count} de ${SIMULADO.questoes} questões` : '40 questões · 3 horas · sem pausa'} />
                   ))}
                   <p className="px-1 text-[12px] leading-4 text-texto-2">Depois de começar, o relógio não pára.</p>
                 </>
               ) : named.length > 0 ? (
                 <>
                   {named.length > 1 && <StartCard mode={mode} subjectId={chosen.id} topicId={topic?.id ?? null} title="Todas as provas" caption={topic ? `Tema: ${topic.name}` : count(Math.min(size, catalog?.total ?? 0))} />}
-                  {named.map((item) => <StartCard key={item.name} mode={mode} subjectId={chosen.id} topicId={topic?.id ?? null} variant={item.name} title={item.name} caption={topic ? `Tema: ${topic.name}` : count(Math.min(size, item.count))} />)}
+                  {named.map((item) => <StartCard key={item.name} mode={mode} subjectId={chosen.id} topicId={topic?.id ?? null} variant={item.name} title={`${chosen.name} ${item.name}`} caption={topic ? `Tema: ${topic.name}` : count(Math.min(size, item.count))} />)}
                 </>
               ) : (
                 <StartCard mode={mode} subjectId={chosen.id} topicId={topic?.id ?? null} title="Começar" caption={topic ? `Tema: ${topic.name}` : count(Math.min(size, catalog?.total ?? 0))} disabled={(catalog?.total ?? 0) === 0} />

@@ -1,4 +1,4 @@
-import { Bell, ClipboardCheck, BookOpen, BookOpenCheck, Copy, FileSearch, Flag, ListOrdered, GraduationCap, Landmark, Layers, LayoutDashboard, LayoutGrid, ListTree, Megaphone, Sparkles, Tags, Users, type LucideIcon } from 'lucide-react'
+import { Bell, ClipboardCheck, BookOpen, BookOpenCheck, Copy, FileSearch, Flag, ListOrdered, GraduationCap, Landmark, Layers, LayoutDashboard, LayoutGrid, ListTree, Megaphone, Settings, Sparkles, Tags, Users, type LucideIcon } from 'lucide-react'
 
 export type AdminSection = {
   href: string
@@ -101,6 +101,12 @@ export const adminSections: AdminSection[] = [
     label: 'Módulos',
     description: 'Estado dos módulos da página Exames por percurso: ativo, em breve ou oculto.',
     icon: LayoutGrid,
+  },
+  {
+    href: '/admin/definicoes',
+    label: 'Definições',
+    description: 'O link do grupo de WhatsApp que aparece no modal de boas-vindas.',
+    icon: Settings,
   },
   {
     href: '/admin/jonas',

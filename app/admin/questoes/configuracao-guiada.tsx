@@ -54,7 +54,7 @@ export function ConfiguracaoGuiada({
     { id: '10', label: '10ª classe' },
   ]
   const itensDisciplina: ItemEscolha[] = disciplinas.map((item) => ({ id: item.id, label: item.name }))
-  const itensVariante: ItemEscolha[] = variantes.map((item) => ({ id: item.name, label: `Variante ${item.name}` }))
+  const itensVariante: ItemEscolha[] = variantes.map((item) => ({ id: item.name, label: `${disciplinas.find((d) => d.id === valor.subjectId)?.name ?? ''} ${item.name}`.trim() }))
   const itensTema: ItemEscolha[] = temas.map((item) => ({ id: item.id, label: item.name }))
 
   function escolherOnde(id: string) {

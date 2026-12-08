@@ -54,3 +54,10 @@
 - Depois de cada resposta: explicação (texto, KaTeX e imagens) e 20 s de leitura em tempo real (botão «Seguinte» só após 6 s); no assíncrono avança quando quiser.
 - Fim do duelo: «Revê as questões» (a tua resposta, a do adversário, a certa, explicação).
 - Sair: aviso do navegador ao fechar, botão «Desistir do duelo» com confirmação (`/api/duelo/[token]/desistir`); as questões em falta contam como erradas.
+
+## Admin e modais — passo 8 (migração 0053)
+- Admin → Questões → Publicadas: 10 cards de disciplinas; cada um abre as questões por variante («Biologia I»…), com pesquisa e botão Editar em cada linha.
+- Apagar mesmo (só admin, escrevendo APAGAR): uma variante com todas as suas questões; ou todas as questões de uma disciplina sem variante / as sem variante. Apaga também opções, imagens, respostas em tentativas, estatísticas e duelos que as usaram; tentativas que ficam vazias são removidas.
+- Admin → Definições: link do grupo de WhatsApp (app_settings, chave `whatsapp`).
+- Modal de boas-vindas com confetes (uma vez, `student_profiles.boas_vindas_em`); quem já existia não o vê.
+- Modal de área paga (`ModalPago`): Pro e Passe Integrado, com botão para o checkout (`/aluno/plano?produto=pro|integrado`). Ligado ao cartão do Jonas sem créditos e ao Progresso.

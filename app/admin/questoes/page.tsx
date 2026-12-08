@@ -8,11 +8,14 @@ import { listSubjects, type SubjectRow } from '@/lib/subjects'
 import { listTopics, type TopicRow } from '@/lib/classification'
 import { listVariants, type VariantRow } from '@/lib/variants'
 import { idsInstituicoesComVariantes } from '@/lib/regras-db'
-import { ANSWER_SOURCES, answerSourceLabel, countByStatus, countDraftReview, DIFFICULTIES, difficultyLabel, getQuestion, listQuestions, ORIGINS, originLabel, STATUSES, type QuestionDetail, type QuestionListItem, type QuestionStatus, type ReviewCounts } from '@/lib/questions'
+import { ANSWER_SOURCES, answerSourceLabel, countByStatus, countDraftReview, DIFFICULTIES, difficultyLabel, getQuestion, listQuestions, resumoPorDisciplina, type DisciplinaResumo, ORIGINS, originLabel, STATUSES, type QuestionDetail, type QuestionListItem, type QuestionStatus, type ReviewCounts } from '@/lib/questions'
 import { examYearOptions } from '@/lib/years'
 import { MathText, plainExcerpt } from '@/lib/math-text'
 import { getOpenDraft, listOpenDrafts, type OpenDraft } from '@/lib/question-drafts'
 import { relativeTime } from '@/lib/relative-time'
+import { nomeComVariante } from '@/lib/apagar-questoes'
+import { ApagarTudo } from '@/components/admin/apagar-tudo'
+import { deleteSubjectQuestions, deleteVariantWithQuestions } from '../variantes/actions'
 import { bulkManageQuestions, deleteQuestion, discardQuestionDraft, duplicateQuestion, importQuestionsCsv, saveQuestion, setQuestionStatus } from './actions'
 import { QuestionBulkForm, SelectableRow } from '@/components/admin/question-bulk-form'
 import { QuestionForm, type EditorValue } from './question-form'
@@ -28,8 +31,8 @@ export const metadata = { title: 'Questões | Administração | Twisisa' }
 const PAGE_SIZE = 15
 const LETTERS = ['A', 'B', 'C', 'D', 'E']
 
-function href(tab: string, q: string, page: number, extra = '') {
-  const params = new URLSearchParams()
+function href(tab: string, q: string, page: number, extra = '', scope = '') {
+  const params = new URLSearchParams(scope)
   if (tab !== 'rascunhos') params.set('estado', tab)
   if (q) params.set('q', q)
   if (page > 1) params.set('pagina', String(page))
@@ -72,7 +75,7 @@ function reviewMenuItems(item: QuestionListItem) {
   return []
 }
 
-export default async function AdminQuestoesPage({ searchParams }: { searchParams: Promise<{ estado?: string; q?: string; pagina?: string; editar?: string; ver?: string; continuar?: string }> }) {
+export default async function AdminQuestoesPage({ searchParams }: { searchParams: Promise<{ disciplina?: string; variante?: string; estado?: string; q?: string; pagina?: string; editar?: string; ver?: string; continuar?: string }> }) {
   const access = await getStaffAccess()
   if (!access) redirect('/aluno')
   const admin = access.user
@@ -81,6 +84,10 @@ export default async function AdminQuestoesPage({ searchParams }: { searchParams
   const params = await searchParams
   const tab = STATUSES.find((item) => item.tab === params.estado) ?? STATUSES[0]
   const q = (params.q ?? '').trim().slice(0, 100)
+  const disciplinaId = (params.disciplina ?? '').trim().slice(0, 80)
+  const varianteSel = params.variante === undefined ? undefined : params.variante.trim().slice(0, 40)
+  const scopeQs = disciplinaId ? new URLSearchParams({ disciplina: disciplinaId, ...(varianteSel !== undefined ? { variante: varianteSel } : {}) }).toString() : ''
+  const H = (t: string, query: string, pg: number, extra = '') => href(t, query, pg, extra, scopeQs)
   const requested = Math.max(1, Number.parseInt(params.pagina ?? '1', 10) || 1)
 
   let list: { total: number; page: number; items: QuestionListItem[] } | null = null
@@ -93,11 +100,12 @@ export default async function AdminQuestoesPage({ searchParams }: { searchParams
   let variantInstitutionIds: string[] = []
   let editing: QuestionDetail | null = null
   let preview: QuestionDetail | null = null
+  let resumo: DisciplinaResumo[] = []
   let drafts: OpenDraft[] = []
   let resumed: OpenDraft | null = null
   try {
     ;[list, counts, subjects, topics, variants, institutions, review] = await Promise.all([
-      listQuestions({ status: tab.value, term: normalizeSearch(q), page: requested, pageSize: PAGE_SIZE }),
+      listQuestions({ status: tab.value, term: normalizeSearch(q), page: requested, pageSize: PAGE_SIZE, subjectId: disciplinaId || undefined, variant: disciplinaId ? varianteSel : undefined }),
       countByStatus(),
       listSubjects(),
       listTopics(),
@@ -108,6 +116,7 @@ export default async function AdminQuestoesPage({ searchParams }: { searchParams
     if (params.editar) editing = await getQuestion(params.editar)
     if (params.ver) preview = await getQuestion(params.ver)
     variantInstitutionIds = await idsInstituicoesComVariantes()
+    resumo = await resumoPorDisciplina()
   } catch (error) {
     console.error('[ADMIN QUESTOES]', error)
   }
@@ -133,7 +142,50 @@ export default async function AdminQuestoesPage({ searchParams }: { searchParams
   const page = list?.page ?? 1
   const pages = list ? Math.max(1, Math.ceil(list.total / PAGE_SIZE)) : 1
   const countLabel = list ? (q ? `${list.total} ${list.total === 1 ? 'resultado' : 'resultados'}` : `${list.total} ${list.total === 1 ? 'questão' : 'questões'}`) : undefined
-  const closeHref = href(tab.tab, q, page)
+  const closeHref = H(tab.tab, q, page)
+  const mostrarCards = tab.value === 'publicada' && !disciplinaId && !q
+  const disciplina = resumo.find((d) => d.id === disciplinaId) ?? null
+  const comVariantes = Boolean(disciplina && disciplina.variantes.length > 0)
+  const hrefCtx = (dId: string, v?: string) => `/admin/questoes?estado=publicadas&disciplina=${encodeURIComponent(dId)}${v !== undefined ? `&variante=${encodeURIComponent(v)}` : ''}`
+  const cartoes = (
+    <section aria-label="Disciplinas" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      {resumo.map((d) => (
+        <Link key={d.id} href={hrefCtx(d.id)} className="group flex min-h-[112px] flex-col justify-between rounded-2xl border border-[#dfe3d9] bg-white p-4 transition hover:border-marca hover:shadow-sm">
+          <span className="text-[16px] font-extrabold leading-tight tracking-[-0.02em] group-hover:text-marca">{d.nome}</span>
+          <span>
+            <span className="block text-[13px] font-semibold text-texto">{d.publicadas} {d.publicadas === 1 ? 'questão publicada' : 'questões publicadas'}</span>
+            <span className="mt-0.5 block text-[12px] text-texto-2">{d.variantes.length > 0 ? d.variantes.map((v) => `${v.nome} ${v.publicadas}`).join(' · ') : 'Sem variantes'}</span>
+          </span>
+        </Link>
+      ))}
+    </section>
+  )
+  const blocoDisciplina = disciplina ? (
+    <section aria-label={`Questões de ${disciplina.nome}`} className="shrink-0 space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href="/admin/questoes?estado=publicadas" className="text-[13px] font-semibold text-marca hover:underline">← Todas as disciplinas</Link>
+        <h2 className="w-full text-[1.15rem] font-extrabold tracking-[-0.03em]">{disciplina.nome}</h2>
+      </div>
+      {comVariantes && (
+        <nav aria-label="Variantes" className="flex flex-wrap gap-2">
+          {[{ v: undefined as string | undefined, rotulo: `Todas (${disciplina.publicadas})`, ativa: varianteSel === undefined }, ...disciplina.variantes.map((v) => ({ v: v.nome as string | undefined, rotulo: `${nomeComVariante(disciplina.nome, v.nome)} (${v.publicadas})`, ativa: varianteSel === v.nome })), ...(disciplina.semVariante.total > 0 ? [{ v: '' as string | undefined, rotulo: `Sem variante (${disciplina.semVariante.publicadas})`, ativa: varianteSel === '' }] : [])].map((c) => (
+            <Link key={c.rotulo} href={hrefCtx(disciplina.id, c.v)} aria-current={c.ativa ? 'page' : undefined} className={`inline-flex min-h-10 items-center rounded-full border px-3.5 text-[13px] font-semibold ${c.ativa ? 'border-marca bg-marca text-white' : 'border-[#dfe3d9] bg-white hover:border-marca'}`}>{c.rotulo}</Link>
+          ))}
+        </nav>
+      )}
+      {canManage && (
+        <div className="flex flex-wrap gap-2">
+          {varianteSel ? (
+            <ApagarTudo action={deleteVariantWithQuestions} campos={{ subjectId: disciplina.id, variant: varianteSel }} rotulo={`Apagar ${nomeComVariante(disciplina.nome, varianteSel)}`} aviso={`Apaga a variante e todas as questões dela (${disciplina.variantes.find((v) => v.nome === varianteSel)?.total ?? 0}, contando rascunhos e arquivadas), com as respostas dos alunos a essas questões.`} />
+          ) : !comVariantes ? (
+            <ApagarTudo action={deleteSubjectQuestions} campos={{ subjectId: disciplina.id, modo: 'todas' }} rotulo={`Apagar todas as questões de ${disciplina.nome}`} aviso={`Apaga ${disciplina.total} questões (publicadas, rascunhos e arquivadas), com as respostas dos alunos a elas.`} />
+          ) : varianteSel === '' || disciplina.semVariante.total > 0 ? (
+            <ApagarTudo action={deleteSubjectQuestions} campos={{ subjectId: disciplina.id, modo: 'sem_variante' }} rotulo="Apagar as questões sem variante" aviso={`Apaga ${disciplina.semVariante.total} questões sem variante, com as respostas dos alunos a elas.`} />
+          ) : null}
+        </div>
+      )}
+    </section>
+  ) : null
 
   return (
     <AdminPage>
@@ -184,14 +236,14 @@ export default async function AdminQuestoesPage({ searchParams }: { searchParams
           <ul className="divide-y divide-[#efe6c9]">
             {drafts.slice(0, 5).map((draft) => (
               <li key={draft.id} className="flex items-center gap-3 py-2">
-                <Link href={href(tab.tab, q, page, `continuar=${draft.id}`)} className="min-w-0 flex-1">
+                <Link href={H(tab.tab, q, page, `continuar=${draft.id}`)} className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{plainExcerpt(draft.payload.statement || draft.payload.options.find((option) => option.body.trim())?.body || 'Sem enunciado', 90)}</p>
                   <p className="mt-0.5 text-xs text-texto-2">Passo {draft.payload.step + 1} de 3 · {relativeTime(draft.updatedAt)}</p>
                 </Link>
                 <RowMenu
                   label="Ações da questão por concluir"
                   items={[
-                    { label: 'Continuar', icon: <Pencil size={16} />, href: href(tab.tab, q, page, `continuar=${draft.id}`) },
+                    { label: 'Continuar', icon: <Pencil size={16} />, href: H(tab.tab, q, page, `continuar=${draft.id}`) },
                     { label: 'Descartar', icon: <Trash2 size={16} />, action: discardQuestionDraft, fields: { id: draft.id }, confirm: 'Descartar', tone: 'danger' as const },
                   ]}
                 />
@@ -202,16 +254,18 @@ export default async function AdminQuestoesPage({ searchParams }: { searchParams
         </section>
       )}
 
-      <AdminTabs label="Estado das questões" tabs={STATUSES.map((item) => ({ href: href(item.tab, '', 1), label: item.label, count: counts?.[item.value], active: item.tab === tab.tab }))} />
-      <AdminSearchBar q={q} placeholder="Pesquisar questão ou disciplina" countLabel={countLabel} hidden={tab.tab === 'rascunhos' ? undefined : { estado: tab.tab }} />
+      <AdminTabs label="Estado das questões" tabs={STATUSES.map((item) => ({ href: H(item.tab, '', 1), label: item.label, count: counts?.[item.value], active: item.tab === tab.tab }))} />
+      <AdminSearchBar q={q} placeholder="Pesquisar questão ou disciplina" countLabel={countLabel} hidden={{ ...(tab.tab === 'rascunhos' ? {} : { estado: tab.tab }), ...(disciplinaId ? { disciplina: disciplinaId } : {}), ...(disciplinaId && varianteSel !== undefined ? { variante: varianteSel } : {}) }} />
 
+      {mostrarCards ? cartoes : (<>
+      {blocoDisciplina}
       <AdminListPanel>
         {list === null ? (
           <AdminLoadError href={closeHref} />
         ) : list.items.length === 0 ? (
           <div className="m-4">
             {q ? (
-              <EmptyState title="Sem resultados" description={`Nenhuma questão corresponde a “${q}”.`} actionLabel="Limpar pesquisa" actionHref={href(tab.tab, '', 1)} />
+              <EmptyState title="Sem resultados" description={`Nenhuma questão corresponde a “${q}”.`} actionLabel="Limpar pesquisa" actionHref={H(tab.tab, '', 1)} />
             ) : (
               <EmptyState title={`Sem ${tab.label.toLowerCase()}`} description={tab.value === 'rascunho' ? (canManage ? 'Usa o botão Adicionar para escrever a primeira, ou Importar CSV.' : 'Quando houver questões para rever, aparecem aqui.') : 'Quando houver, aparecem aqui.'} />
             )}
@@ -238,8 +292,8 @@ export default async function AdminQuestoesPage({ searchParams }: { searchParams
                     <RowMenu
                       label="Ações da questão"
                       items={[
-                        { label: 'Editar', icon: <Pencil size={16} />, href: href(tab.tab, q, page, `editar=${item.id}`) },
-                        { label: 'Pré-visualizar', icon: <Eye size={16} />, href: href(tab.tab, q, page, `ver=${item.id}`) },
+                        { label: 'Editar', icon: <Pencil size={16} />, href: H(tab.tab, q, page, `editar=${item.id}`) },
+                        { label: 'Pré-visualizar', icon: <Eye size={16} />, href: H(tab.tab, q, page, `ver=${item.id}`) },
                         ...reviewMenuItems(item),
                         ...(canManage ? [{ label: 'Duplicar', icon: <Copy size={16} />, action: duplicateQuestion, fields: { id: item.id } }] : []),
                         ...(item.status === 'rascunho'
@@ -255,20 +309,22 @@ export default async function AdminQuestoesPage({ searchParams }: { searchParams
                   }
                 >
                   <p className="line-clamp-2 text-sm font-medium leading-5">{plainExcerpt(item.statement)}</p>
-                  <p className="mt-1 truncate text-xs text-texto-2">{item.subjectName} · {item.scopeLabel} · {difficultyLabel(item.difficulty)}{item.examYear ? ` · ${item.examYear}` : ''}</p>
+                  <p className="mt-1 truncate text-xs text-texto-2">{nomeComVariante(item.subjectName, item.variant)} · {item.scopeLabel} · {difficultyLabel(item.difficulty)}{item.examYear ? ` · ${item.examYear}` : ''}</p>
                   {/* Marcas internas: só aqui, no admin. */}
                   <p className="mt-1.5 flex flex-wrap gap-1.5">
                     <span className="rounded-full bg-[#eef0ea] px-2 py-0.5 text-[10px] font-semibold text-[#5f6d63]">{originLabel(item.origin)}</span>
                     <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${item.answerSource === 'sugestao' ? 'bg-[#f4eddb] text-aviso-texto' : 'bg-[#e6f0e9] text-marca'}`}>{reviewLabel(item)}</span>
                     {item.version > 1 && <span className="rounded-full bg-[#eef0ea] px-2 py-0.5 text-[10px] font-semibold text-[#5f6d63]">v{item.version}</span>}
+                    <Link href={H(tab.tab, q, page, `editar=${item.id}`)} className="inline-flex items-center gap-1 rounded-full bg-marca px-2.5 py-0.5 text-[10px] font-semibold text-white"><Pencil size={10} aria-hidden /> Editar</Link>
                   </p>
                 </SelectableRow>
               ))}
             </ul>
           </QuestionBulkForm>
         )}
-        {list && list.total > 0 && <AdminPager page={page} pages={pages} prevHref={href(tab.tab, q, page - 1)} nextHref={href(tab.tab, q, page + 1)} />}
+        {list && list.total > 0 && <AdminPager page={page} pages={pages} prevHref={H(tab.tab, q, page - 1)} nextHref={H(tab.tab, q, page + 1)} />}
       </AdminListPanel>
+      </>)}
     </AdminPage>
   )
 }

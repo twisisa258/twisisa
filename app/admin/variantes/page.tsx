@@ -1,3 +1,4 @@
+import { nomeComVariante } from '@/lib/apagar-questoes'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Copy, Pencil, Trash2 } from 'lucide-react'
@@ -120,8 +121,8 @@ export default async function AdminVariantesPage({ searchParams }: { searchParam
               return (
                 <li key={item.id} className={`flex items-center gap-3 py-3 ${item.active ? '' : 'opacity-70'}`}>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium leading-5">{item.name}</p>
-                    <p className="mt-0.5 truncate text-xs text-texto-2">{item.subjectName} · {variantDifficultyLabel(item.difficulty)} · {item.inUse} {item.inUse === 1 ? 'questão' : 'questões'}</p>
+                    <p className="truncate text-sm font-medium leading-5">{nomeComVariante(item.subjectName, item.name)}</p>
+                    <p className="mt-0.5 truncate text-xs text-texto-2">{variantDifficultyLabel(item.difficulty)} · {item.inUse} {item.inUse === 1 ? 'questão' : 'questões'}</p>
                   </div>
                   {!item.active && <span className="shrink-0 rounded-full bg-[#f1f1ee] px-2.5 py-1 text-[11px] font-semibold text-[#6b716c]">Arquivada</span>}
                   <RowMenu

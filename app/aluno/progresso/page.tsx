@@ -1,3 +1,4 @@
+import { BotaoPago } from '@/components/plano/botao-pago'
 import Link from 'next/link'
 import { eq } from 'drizzle-orm'
 import { ArrowRight, ClipboardCheck, Flame, Lock, Target, Zap } from 'lucide-react'
@@ -90,7 +91,7 @@ export default async function ProgressoPage() {
               <Lock size={18} className="text-marca" aria-hidden />
               <b>Detalhe por tema</b>
               <span className="text-[12.5px] text-texto-2">Vê onde perdes pontos, tema a tema.</span>
-              <Link href="/pro" className="btn btn-primario mt-1">Ver o Pro</Link>
+              <BotaoPago className="btn btn-primario mt-1">Ver o Pro</BotaoPago>
             </div>
           )}
         </section>
