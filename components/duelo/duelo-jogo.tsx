@@ -8,14 +8,33 @@ import { QuestionImage } from '@/components/simulador/question-image'
 import { QuestionStatement } from '@/components/simulador/question-statement'
 import { MathText } from '@/lib/math-text'
 import type { EstadoDuelo } from '@/lib/duelo'
+import type { PlayImage } from '@/lib/simulator-shared'
 
 const LETRAS = 'ABCDE'
-type Feedback = { escolhida: string | null; certaId: string; certa: boolean }
+type Feedback = { escolhida: string | null; certaId: string; certa: boolean; explicacao: string | null; imagens: PlayImage[] }
+// Tempo para ler a correção antes de a corrida seguir (tempo real). No assíncrono, cada um avança quando quiser.
+const REVISAO_S = 20
+const PODE_SALTAR_S = 6
 
 const formatarTempo = (ms: number | null) => {
   if (ms === null) return '—'
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+// Sem conta não há como retomar: se fechar a página ou limpar o navegador, o duelo perde-se para o convidado.
+function AvisoConvidado({ token }: { token: string }) {
+  const volta = encodeURIComponent(`/duelo/${token}`)
+  return (
+    <div role="note" className="rounded-xl bg-marca-suave px-3 py-2.5 text-[13px] leading-5 text-marca">
+      <p>Estás sem conta: não feches esta página nem limpes o navegador, porque não dá para retomar o duelo depois. Com conta, voltas quando quiseres.</p>
+      <p className="mt-1">Se já tens conta e saíste, entra: este duelo passa a ficar na tua conta.</p>
+      <div className="mt-2 flex gap-2">
+        <Link href={`/sign-up?next=${volta}`} className="btn btn-primario flex-1 text-[13px]">Criar conta</Link>
+        <Link href={`/sign-in?next=${volta}`} className="btn btn-secundario flex-1 text-[13px]">Entrar</Link>
+      </div>
+    </div>
+  )
 }
 
 // O duelo inteiro: convite, sala de espera, contagem, jogo com placar ao vivo e resultado.
@@ -31,6 +50,8 @@ export function DueloJogo({ inicial, token, logado, nomeInicial }: { inicial: Es
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [restam, setRestam] = useState<number | null>(null)
   const [copiado, setCopiado] = useState(false)
+  const [confirmaSair, setConfirmaSair] = useState(false)
+  const [revisaoRestam, setRevisaoRestam] = useState(REVISAO_S)
   const enviando = useRef(false)
 
   const recarregar = useCallback(async () => {
@@ -41,7 +62,7 @@ export function DueloJogo({ inicial, token, logado, nomeInicial }: { inicial: Es
     setEstado(novo)
   }, [token])
 
-  const { fase, sou, config, eu, adversario } = estado
+  const { fase, sou, config, eu, adversario, revisao } = estado
   const total = config.total
   const indice = eu ? Math.min(eu.respondidas, total - 1) : 0
   const questao = estado.questoes[indice]
@@ -73,9 +94,10 @@ export function DueloJogo({ inicial, token, logado, nomeInicial }: { inicial: Es
     setOcupado(true)
     try {
       const r = await fetch(`/api/duelo/${token}/responder`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ posicao: indice, opcaoId }) })
-      const d = (await r.json().catch(() => ({}))) as { certa?: boolean; opcaoCertaId?: string; error?: string }
+      const d = (await r.json().catch(() => ({}))) as { certa?: boolean; opcaoCertaId?: string; explicacao?: string | null; imagensExplicacao?: PlayImage[]; error?: string }
       if (!r.ok || d.certa === undefined || !d.opcaoCertaId) throw new Error(d.error || 'Não foi possível guardar a resposta.')
-      setFeedback({ escolhida: opcaoId, certaId: d.opcaoCertaId, certa: d.certa })
+      setFeedback({ escolhida: opcaoId, certaId: d.opcaoCertaId, certa: d.certa, explicacao: d.explicacao ?? null, imagens: d.imagensExplicacao ?? [] })
+      setRevisaoRestam(REVISAO_S)
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não foi possível guardar a resposta.')
     } finally {
@@ -92,24 +114,60 @@ export function DueloJogo({ inicial, token, logado, nomeInicial }: { inicial: Es
   }, [recarregar])
 
   // Tempo por questão: ao chegar a zero, conta como errada e passa à seguinte.
+  // Depende só da questão (id), não do objeto: o placar recarrega a cada poucos segundos e não pode reiniciar o relógio.
+  const enviarRef = useRef(enviar)
+  useEffect(() => { enviarRef.current = enviar }, [enviar])
+  const questaoId = questao?.id ?? null
+  const segundos = config.segundos
   useEffect(() => {
-    if (fase !== 'a_jogar' || !questao || euTerminei || feedback || !config.segundos) { setRestam(null); return }
-    const limite = Date.now() + config.segundos * 1000
-    setRestam(config.segundos)
-    const id = window.setInterval(() => {
+    if (fase !== 'a_jogar' || !questaoId || euTerminei || feedback || !segundos) { setRestam(null); return }
+    // O início fica guardado: recarregar a página não dá tempo extra.
+    const chave = `tw-duelo-${token}-${questaoId}`
+    let inicio = Date.now()
+    try {
+      const guardado = Number(sessionStorage.getItem(chave))
+      if (guardado > 0 && guardado <= Date.now()) inicio = guardado
+      else sessionStorage.setItem(chave, String(inicio))
+    } catch { /* sem armazenamento: relógio normal */ }
+    const limite = inicio + segundos * 1000
+    let enviado = false
+    const tic = () => {
       const falta = Math.ceil((limite - Date.now()) / 1000)
-      setRestam(Math.max(0, falta))
-      if (falta <= 0) { window.clearInterval(id); void enviar(null) }
-    }, 250)
+      setRestam(Math.max(0, Math.min(segundos, falta)))
+      if (falta <= 0 && !enviado) { enviado = true; void enviarRef.current(null) }
+    }
+    tic()
+    const id = window.setInterval(tic, 250)
     return () => window.clearInterval(id)
-  }, [fase, questao?.id, euTerminei, feedback, config.segundos, enviar, questao])
+  }, [fase, questaoId, euTerminei, feedback, segundos, token])
 
   // No tempo real a corrida não espera: avança sozinho depois de ver a correção.
   useEffect(() => {
     if (!feedback || config.modo !== 'tempo_real') return
-    const id = window.setTimeout(() => void seguinte(), 1600)
-    return () => window.clearTimeout(id)
+    const fim = Date.now() + REVISAO_S * 1000
+    const id = window.setInterval(() => {
+      const falta = Math.ceil((fim - Date.now()) / 1000)
+      setRevisaoRestam(Math.max(0, falta))
+      if (falta <= 0) { window.clearInterval(id); void seguinte() }
+    }, 250)
+    return () => window.clearInterval(id)
   }, [feedback, config.modo, seguinte])
+
+  // Fechar o separador a meio perde o duelo: o navegador pede confirmação.
+  useEffect(() => {
+    if (fase !== 'a_jogar' || euTerminei || sou === 'visitante') return
+    const aviso = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', aviso)
+    return () => window.removeEventListener('beforeunload', aviso)
+  }, [fase, euTerminei, sou])
+
+  async function desistir() {
+    setOcupado(true)
+    await fetch(`/api/duelo/${token}/desistir`, { method: 'POST' }).catch(() => null)
+    setConfirmaSair(false)
+    setOcupado(false)
+    await recarregar()
+  }
 
   async function entrar() {
     setOcupado(true)
@@ -171,6 +229,7 @@ export function DueloJogo({ inicial, token, logado, nomeInicial }: { inicial: Es
             <input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={40} placeholder="O teu nome" className="h-12 rounded-xl border border-linha bg-white px-3 text-[16px] font-normal outline-none focus:border-marca" />
           </label>
         )}
+        {!logado && <AvisoConvidado token={token} />}
         {erro && <p role="alert" className="rounded-xl bg-erro-suave px-3 py-2 text-[14px] text-erro-texto">{erro}</p>}
         <button type="button" onClick={() => void entrar()} disabled={ocupado || (!logado && nome.trim().length < 1)} className="btn btn-primario btn-grande">{ocupado ? 'A entrar…' : 'Aceitar o desafio'}</button>
         {config.modo === 'tempo_real' && <p className="text-center text-[12.5px] text-texto-2">Ao aceitares, a contagem começa logo e jogam os dois ao mesmo tempo.</p>}
@@ -210,6 +269,7 @@ export function DueloJogo({ inicial, token, logado, nomeInicial }: { inicial: Es
         <p className="text-[14px] font-bold uppercase tracking-[0.12em] text-marca">{estado.criadorNome} vs {sou === 'criador' ? adversario?.nome ?? 'Adversário' : eu?.nome}</p>
         <div className="my-6 flex size-40 items-center justify-center rounded-full bg-gradient-to-br from-[#2f7260] to-[#0f2d25] text-[84px] font-extrabold text-white" aria-live="assertive">{falta > 0 ? falta : 'Já!'}</div>
         <p className="text-[14px] text-texto-2">{resumo}</p>
+        {!logado && <AvisoConvidado token={token} />}
       </main>
     )
   }
@@ -236,8 +296,32 @@ export function DueloJogo({ inicial, token, logado, nomeInicial }: { inicial: Es
           </div>
           <p className="mt-3 text-[12px] text-white/70">Empates na pontuação decidem-se pelo tempo.</p>
         </section>
+        {(eu.desistiu || adversario.desistiu) && <p className="rounded-xl bg-marca-suave px-3 py-2 text-[13px] text-marca">{eu.desistiu ? 'Desististe a meio: as questões que faltavam contaram como erradas.' : `${adversario.nome} desistiu a meio: as questões que faltavam contaram como erradas.`}</p>}
+        {revisao.length > 0 && (
+          <section aria-label="Revisão do duelo" className="space-y-3">
+            <h2 className="text-[17px] font-extrabold">Revê as questões</h2>
+            {revisao.map((q) => {
+              const letra = (id: string | null) => (id ? LETRAS[Math.max(0, q.opcoes.findIndex((o) => o.id === id))] : '—')
+              return (
+                <details key={q.posicao} className="rounded-2xl border border-linha bg-white p-3.5" open={q.minha !== q.certaId}>
+                  <summary className="flex cursor-pointer items-center gap-2 text-[14px] font-semibold">
+                    <span className={`flex size-6 shrink-0 items-center justify-center rounded-full text-white ${q.minha === q.certaId ? 'bg-sucesso' : 'bg-erro'}`}>{q.minha === q.certaId ? <Check size={13} aria-hidden /> : <X size={13} aria-hidden />}</span>
+                    Questão {q.posicao + 1} · {q.disciplina}
+                  </summary>
+                  <div className="mt-2 space-y-2 text-[14.5px]">
+                    {q.imagens.map((im, i) => <QuestionImage key={im.url + i} image={im} />)}
+                    <QuestionStatement text={q.enunciado} />
+                    <p className="text-[13px] text-texto-2">Tu: <b>{letra(q.minha)}</b> · {adversario.nome}: <b>{letra(q.dele)}</b> · Certa: <b className="text-sucesso">{letra(q.certaId)}</b></p>
+                    {q.opcoes.filter((o) => o.id === q.certaId).map((o) => <div key={o.id} className="rounded-xl bg-sucesso-suave px-3 py-2">{o.image && <QuestionImage image={o.image} zoomable={false} />}{o.body && <MathText text={o.body} />}</div>)}
+                    {q.explicacao && <div className="rounded-xl bg-superficie-2 px-3 py-2.5 leading-6"><MathText text={q.explicacao} />{q.imagensExplicacao.map((im, i) => <div key={im.url + i} className="mt-2"><QuestionImage image={im} /></div>)}</div>}
+                  </div>
+                </details>
+              )
+            })}
+          </section>
+        )}
         {!logado && (
-          <div className="sf p-4"><b>Guarda o teu progresso</b><p className="mb-3 mt-1 text-[13.5px] text-texto-2">Cria a tua conta grátis para treinar para o exame. Tu e quem te convidou ganham vantagens.</p><Link href={`/sign-up?next=${encodeURIComponent(`/duelo/${token}`)}`} className="btn btn-primario w-full">Criar conta <ArrowRight size={16} aria-hidden /></Link></div>
+          <div className="sf p-4"><b>Guarda o teu progresso</b><p className="mb-3 mt-1 text-[13.5px] text-texto-2">Cria a tua conta grátis para treinar para o exame. Tu e quem te convidou ganham vantagens.</p><div className="flex gap-2"><Link href={`/sign-up?next=${encodeURIComponent(`/duelo/${token}`)}`} className="btn btn-primario flex-1">Criar conta <ArrowRight size={16} aria-hidden /></Link><Link href={`/sign-in?next=${encodeURIComponent(`/duelo/${token}`)}`} className="btn btn-secundario flex-1">Entrar</Link></div></div>
         )}
         {erro && <p role="alert" className="text-[14px] text-erro-texto">{erro}</p>}
         {logado && <button type="button" onClick={() => void revanche()} disabled={ocupado} className="btn btn-primario btn-grande"><RotateCcw size={16} aria-hidden /> {ocupado ? 'A criar…' : 'Revanche'}</button>}
@@ -268,7 +352,8 @@ export function DueloJogo({ inicial, token, logado, nomeInicial }: { inicial: Es
           <h1 className="mt-2 text-[22px] font-extrabold">Acabaste: {eu?.certas} de {total}</h1>
           <p className="mt-1 text-[14px] text-white/80">{config.modo === 'tempo_real' ? `A aguardar que ${adversario?.nome ?? 'o adversário'} acabe…` : `${adversario?.nome ?? 'O adversário'} ainda não terminou. Voltas aqui para ver o resultado.`}</p>
         </section>
-        <Link href={logado ? '/aluno/duelo' : '/'} className="btn btn-secundario">Sair</Link>
+        {!logado && <AvisoConvidado token={token} />}
+        {logado && <Link href="/aluno/duelo" className="btn btn-secundario">Sair</Link>}
       </main>
     )
   }
@@ -280,6 +365,7 @@ export function DueloJogo({ inicial, token, logado, nomeInicial }: { inicial: Es
   return (
     <main className="mx-auto flex min-h-[100dvh] w-full max-w-[640px] flex-col gap-3 px-4 pb-6 pt-4">
       {placar}
+      {!logado && questao && indice === 0 && !feedback && <AvisoConvidado token={token} />}
       <div className="flex items-center gap-3 text-[13px] text-texto-2">
         <span className="font-semibold text-texto">Questão {indice + 1} de {total}</span>
         {restam !== null && <span className={`ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-bold ${restam <= 5 ? 'bg-erro-suave text-erro-texto' : 'bg-marca-suave text-marca'}`}><Timer size={13} aria-hidden />{restam}s</span>}
@@ -306,13 +392,33 @@ export function DueloJogo({ inicial, token, logado, nomeInicial }: { inicial: Es
           )
         })}
       </div>
-      {feedback && <div role="status" className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${feedback.certa ? 'bg-sucesso-suave' : 'bg-erro-suave'}`}><span className={`flex size-8 shrink-0 items-center justify-center rounded-full text-white ${feedback.certa ? 'bg-sucesso' : 'bg-erro'}`}>{feedback.certa ? <Check size={16} aria-hidden /> : <X size={16} aria-hidden />}</span><span className="text-[14px] font-semibold">{feedback.certa ? 'Acertaste!' : feedback.escolhida === null ? `Sem tempo. A certa é a ${certaLetra}.` : `Errado. A certa é a ${certaLetra}.`}</span></div>}
+      {feedback && (
+        <section role="status" aria-live="polite" className={`space-y-2 rounded-2xl p-3.5 ${feedback.certa ? 'bg-sucesso-suave' : 'bg-erro-suave'}`}>
+          <div className="flex items-center gap-3">
+            <span className={`flex size-8 shrink-0 items-center justify-center rounded-full text-white ${feedback.certa ? 'bg-sucesso' : 'bg-erro'}`}>{feedback.certa ? <Check size={16} aria-hidden /> : <X size={16} aria-hidden />}</span>
+            <span className="text-[15px] font-bold">{feedback.certa ? 'Acertaste!' : feedback.escolhida === null ? `Sem tempo. A certa é a ${certaLetra}.` : `Errado. A certa é a ${certaLetra}.`}</span>
+          </div>
+          {feedback.explicacao ? (
+            <div className="rounded-xl bg-white/70 px-3 py-2.5 text-[14.5px] leading-6 text-texto">
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-marca">Como se resolve</p>
+              <MathText text={feedback.explicacao} />
+              {feedback.imagens.length > 0 && <div className="mt-2 space-y-2">{feedback.imagens.map((im, i) => <QuestionImage key={im.url + i} image={im} />)}</div>}
+            </div>
+          ) : <p className="text-[13px] text-texto-2">Esta questão ainda não tem explicação escrita. Compara a tua resposta com a certa acima.</p>}
+        </section>
+      )}
       {erro && <p role="alert" className="rounded-xl bg-erro-suave px-3 py-2 text-[13px] text-erro-texto">{erro}</p>}
       {feedback ? (
-        config.modo === 'assincrono' ? <button type="button" onClick={() => void seguinte()} className="btn btn-primario btn-grande">{ultimo ? 'Ver resultado' : 'Seguinte'} <ArrowRight size={16} aria-hidden /></button> : <p className="text-center text-[13px] text-texto-2">{ultimo ? 'A terminar…' : 'Próxima questão já a seguir…'}</p>
+        config.modo === 'assincrono' ? <button type="button" onClick={() => void seguinte()} className="btn btn-primario btn-grande">{ultimo ? 'Ver resultado' : 'Seguinte'} <ArrowRight size={16} aria-hidden /></button> : <div className="space-y-1.5"><button type="button" onClick={() => void seguinte()} disabled={revisaoRestam > REVISAO_S - PODE_SALTAR_S} className="btn btn-primario btn-grande">{ultimo ? 'Ver resultado' : 'Seguinte'} <ArrowRight size={16} aria-hidden /></button><p className="text-center text-[12.5px] text-texto-2">Lê a correção. Segue sozinho em {revisaoRestam}s.</p></div>
       ) : (
         <button type="button" onClick={() => escolhida && void enviar(escolhida)} disabled={!escolhida || ocupado} className="btn btn-primario btn-grande"><Check size={16} aria-hidden /> Responder</button>
       )}
+      {confirmaSair ? (
+        <div role="alertdialog" aria-label="Desistir do duelo" className="rounded-xl border border-erro/30 bg-erro-suave p-3 text-[13.5px]">
+          <p className="font-semibold">Desistir agora? As questões que faltam contam como erradas e o duelo termina para ti.</p>
+          <div className="mt-2 flex gap-2"><button type="button" onClick={() => void desistir()} disabled={ocupado} className="btn btn-secundario flex-1">Desistir</button><button type="button" onClick={() => setConfirmaSair(false)} className="btn btn-primario flex-1">Continuar a jogar</button></div>
+        </div>
+      ) : <button type="button" onClick={() => setConfirmaSair(true)} className="mx-auto text-[12.5px] text-texto-2 underline underline-offset-2">Desistir do duelo</button>}
     </main>
   )
 }

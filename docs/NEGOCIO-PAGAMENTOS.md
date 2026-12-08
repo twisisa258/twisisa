@@ -47,3 +47,10 @@
 - Novas páginas: `/aluno/ajuda` (FAQ + feedback real), `/aluno/cursos`, `/aluno/estudo` (só Pro), `/aluno/duelo` e `/duelo/[token]` (público: convidados jogam sem conta).
 - Duelo (migração 0051): o criador escolhe disciplina (ou mistura), 5 a 40 questões (10 por omissão), tempo real ou até 48 h, e tempo por questão. As questões só ficam visíveis quando o adversário entra (nunca ao criador antes); o criador não consegue jogar sozinho pelo próprio link. Placar do adversário ao vivo, resultado lado a lado (empate decidido pelo tempo), revanche. Usa o mesmo desenho de questão do Simulador (KaTeX e imagens). Convidados jogam sem conta; 3 amigos que criam conta e respondem a 10 questões = +7 dias de Pro (teto 30).
 - Ainda por fazer: Integrado (prova), ecrã de feedback na administração, remover a 10ª/12ª por completo.
+
+## Duelo — passo 7 (migração 0052)
+- Convidado vê «Criar conta» e «Entrar» (com `next=/duelo/<token>`) no convite, contagem, espera e resultado.
+- Ao entrar/criar conta no mesmo navegador, o duelo jogado como convidado passa para a conta (`reivindicarConvidado`); nunca no duelo que a pessoa criou nem em duelos onde já tem lugar.
+- Depois de cada resposta: explicação (texto, KaTeX e imagens) e 20 s de leitura em tempo real (botão «Seguinte» só após 6 s); no assíncrono avança quando quiser.
+- Fim do duelo: «Revê as questões» (a tua resposta, a do adversário, a certa, explicação).
+- Sair: aviso do navegador ao fechar, botão «Desistir do duelo» com confirmação (`/api/duelo/[token]/desistir`); as questões em falta contam como erradas.
