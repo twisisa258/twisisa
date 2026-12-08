@@ -45,5 +45,5 @@
 ## Passo 5 (páginas novas)
 - Migrações 0048 (feedback), 0049 (duelo), 0050 (módulos Estudo temático e Duelo ativos). Correr `npm run migrate`.
 - Novas páginas: `/aluno/ajuda` (FAQ + feedback real), `/aluno/cursos`, `/aluno/estudo` (só Pro), `/aluno/duelo` e `/duelo/[token]` (público: convidados jogam sem conta).
-- Duelo: 10 questões iguais para dois jogadores, resposta verificada no servidor, link válido 48 h. 3 convidados que criam conta e respondem a 10 questões = +7 dias de Pro (tecto 30 dias), atribuído ao abrir o Duelo.
+- Duelo (migração 0051): o criador escolhe disciplina (ou mistura), 5 a 40 questões (10 por omissão), tempo real ou até 48 h, e tempo por questão. As questões só ficam visíveis quando o adversário entra (nunca ao criador antes); o criador não consegue jogar sozinho pelo próprio link. Placar do adversário ao vivo, resultado lado a lado (empate decidido pelo tempo), revanche. Usa o mesmo desenho de questão do Simulador (KaTeX e imagens). Convidados jogam sem conta; 3 amigos que criam conta e respondem a 10 questões = +7 dias de Pro (teto 30).
 - Ainda por fazer: Integrado (prova), ecrã de feedback na administração, remover a 10ª/12ª por completo.

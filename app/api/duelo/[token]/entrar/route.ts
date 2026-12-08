@@ -5,7 +5,7 @@ import { identificarJogador, NOME_COOKIE, opcoesCookie } from '@/lib/duelo-jogad
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const MENSAGENS = { nao_existe: 'Este duelo não existe.', expirou: 'Este duelo já expirou.', cheio: 'Este duelo já tem dois jogadores.' } as const
+const MENSAGENS = { nao_existe: 'Este duelo não existe.', expirou: 'Este duelo já expirou.', cheio: 'Este duelo já tem dois jogadores.', proprio: 'Este é o teu duelo. Envia o link a um amigo e aguarda.' } as const
 
 export async function POST(pedido: Request, contexto: { params: Promise<{ token: string }> }) {
   const { token } = await contexto.params

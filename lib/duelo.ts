@@ -1,44 +1,66 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { pool } from '@/lib/db'
+import type { PlayImage, PlayOption } from '@/lib/simulator-shared'
+import { CONTAGEM_MS, MIN_QUESTOES, AMIGOS_PARA_PRO, DIAS_PRO_CONVITE, TETO_DIAS_PRO, type ConfigDuelo, type DisciplinaOpcao, type ModoDuelo } from '@/lib/duelo-regras'
 
-export const QUESTOES_DUELO = 10
-export const AMIGOS_PARA_PRO = 3
-export const DIAS_PRO_CONVITE = 7
-export const TETO_DIAS_PRO = 30
-const VALIDADE_MS = 48 * 3_600_000
+export * from '@/lib/duelo-regras'
 
-export type QuestaoDuelo = { id: string; enunciado: string; opcoes: { id: string; texto: string }[] }
-export type JogadorVista = { nome: string; certas: number; respondidas: number; terminou: boolean; eu: boolean }
+export type QuestaoDuelo = { id: string; disciplina: string; enunciado: string; imagens: PlayImage[]; opcoes: PlayOption[] }
+export type AdversarioVista = { nome: string; respondidas: number; certas: number; terminou: boolean; tempoMs: number | null }
+export type FaseDuelo = 'espera' | 'contagem' | 'a_jogar' | 'terminado' | 'expirado'
 export type EstadoDuelo = {
   token: string
-  expirado: boolean
+  fase: FaseDuelo
+  /** criador: fez o duelo · adversario: já entrou · visitante: ainda não entrou */
+  sou: 'criador' | 'adversario' | 'visitante'
+  config: ConfigDuelo & { disciplina: string | null }
   criadorNome: string
+  agora: string
+  iniciaEm: string | null
+  /** Só vêm quando o duelo começou (nunca antes de o adversário entrar). */
   questoes: QuestaoDuelo[]
-  eu: { respondidas: number; certas: number; terminou: boolean } | null
-  jogadores: JogadorVista[]
+  eu: { nome: string; respondidas: number; certas: number; terminou: boolean; tempoMs: number | null } | null
+  adversario: AdversarioVista | null
 }
 
 export const novoToken = () => randomBytes(9).toString('base64url')
+export const primeiroNome = (nome: string | null | undefined) => (nome ?? '').trim().split(/\s+/)[0]?.slice(0, 40) || 'Jogador'
 
-/** Escolhe 10 questões publicadas com uma só resposta certa, da instituição do aluno (ou gerais). */
-export async function criarDuelo(userId: string): Promise<string> {
+
+/** Disciplinas com questões publicadas para este aluno (o criador escolhe uma, ou «Mistura»). */
+export async function disciplinasParaDuelo(userId: string): Promise<DisciplinaOpcao[]> {
+  const perfil = (await pool.query(`SELECT institution_id FROM student_profiles WHERE user_id = $1`, [userId])).rows[0]
+  const { rows } = await pool.query(
+    `SELECT s.id, s.name, count(*)::int AS n FROM questions q JOIN library_subjects s ON s.id = q.subject_id
+     WHERE q.status = 'publicada' AND (q.institution_id IS NULL OR q.institution_id = $1)
+       AND (SELECT count(*) FROM question_options o WHERE o.question_id = q.id AND o.is_correct) = 1
+     GROUP BY s.id, s.name HAVING count(*) >= $2 ORDER BY s.name`,
+    [perfil?.institution_id ?? null, MIN_QUESTOES],
+  )
+  return rows.map((r) => ({ id: r.id as string, nome: r.name as string, questoes: r.n as number }))
+}
+
+export async function criarDuelo(userId: string, config: ConfigDuelo): Promise<string> {
   const perfil = (await pool.query(`SELECT institution_id FROM student_profiles WHERE user_id = $1`, [userId])).rows[0]
   const { rows } = await pool.query(
     `SELECT q.id FROM questions q
-     WHERE q.status = 'publicada' AND (q.institution_id IS NULL OR q.institution_id = $1)
+     WHERE q.status = 'publicada' AND (q.institution_id IS NULL OR q.institution_id = $1) AND ($2::text IS NULL OR q.subject_id = $2)
        AND (SELECT count(*) FROM question_options o WHERE o.question_id = q.id AND o.is_correct) = 1
-       AND (SELECT count(*) FROM question_options o WHERE o.question_id = q.id AND o.body IS NOT NULL) >= 2
-     ORDER BY random() LIMIT $2`,
-    [perfil?.institution_id ?? null, QUESTOES_DUELO],
+       AND (SELECT count(*) FROM question_options o WHERE o.question_id = q.id) >= 2
+     ORDER BY random() LIMIT $3`,
+    [perfil?.institution_id ?? null, config.disciplinaId, config.total],
   )
-  if (rows.length < QUESTOES_DUELO) throw new Error('POUCAS_QUESTOES')
+  if (rows.length < config.total) throw new Error('POUCAS_QUESTOES')
   const token = novoToken()
   const id = `duelo_${randomUUID()}`
   const dono = (await pool.query(`SELECT name FROM "user" WHERE id = $1`, [userId])).rows[0]
   const cliente = await pool.connect()
   try {
     await cliente.query('BEGIN')
-    await cliente.query(`INSERT INTO duels (id, token, creator_id, question_ids) VALUES ($1, $2, $3, $4)`, [id, token, userId, rows.map((r) => r.id)])
+    await cliente.query(
+      `INSERT INTO duels (id, token, creator_id, question_ids, modo, subject_id, segundos_por_questao) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [id, token, userId, rows.map((r) => r.id), config.modo, config.disciplinaId, config.segundos],
+    )
     await cliente.query(`INSERT INTO duel_players (duel_id, player_key, user_id, nome) VALUES ($1, $2, $3, $4)`, [id, userId, userId, primeiroNome(dono?.name)])
     await cliente.query('COMMIT')
   } catch (erro) {
@@ -50,50 +72,90 @@ export async function criarDuelo(userId: string): Promise<string> {
   return token
 }
 
-export const primeiroNome = (nome: string | null | undefined) => (nome ?? '').trim().split(/\s+/)[0]?.slice(0, 40) || 'Jogador'
+type LinhaDuelo = { id: string; token: string; creator_id: string; question_ids: string[]; expires_at: Date; modo: ModoDuelo; subject_id: string | null; segundos_por_questao: number | null; inicia_em: Date | null }
+const lerDuelo = async (token: string): Promise<LinhaDuelo | null> =>
+  (await pool.query<LinhaDuelo>(`SELECT id, token, creator_id, question_ids, expires_at, modo, subject_id, segundos_por_questao, inicia_em FROM duels WHERE token = $1`, [token.slice(0, 40)])).rows[0] ?? null
 
-type LinhaDuelo = { id: string; token: string; creator_id: string; question_ids: string[]; expires_at: Date }
+const toImage = (r: { url: string; alt_text: string; caption: string | null; width: number | null; height: number | null }): PlayImage => ({ url: r.url, alt: r.alt_text, caption: r.caption, width: r.width, height: r.height })
 
-async function lerDuelo(token: string): Promise<LinhaDuelo | null> {
-  const { rows } = await pool.query<LinhaDuelo>(`SELECT id, token, creator_id, question_ids, expires_at FROM duels WHERE token = $1`, [token.slice(0, 40)])
-  return rows[0] ?? null
-}
+type LinhaJogador = { player_key: string; nome: string; correct: number; answered: number; finished_at: Date | null; first_answer_at: Date | null }
+const tempoDe = (j: LinhaJogador | undefined) => (j?.finished_at && j.first_answer_at ? Math.max(0, new Date(j.finished_at).getTime() - new Date(j.first_answer_at).getTime()) : null)
 
-/** Estado do duelo para um jogador (`chave` = id do utilizador ou o código do convidado). Nunca devolve as respostas certas. */
+/** Estado do duelo para um jogador. Nunca devolve respostas certas e só devolve questões depois de o duelo começar. */
 export async function estadoDuelo(token: string, chave: string | null): Promise<EstadoDuelo | null> {
   const duelo = await lerDuelo(token)
   if (!duelo) return null
-  const [jogadores, criador, ops] = await Promise.all([
-    pool.query(`SELECT player_key, nome, correct, answered, finished_at FROM duel_players WHERE duel_id = $1 ORDER BY joined_at`, [duelo.id]),
+  const [jogadoresRes, criador, disciplina] = await Promise.all([
+    pool.query<LinhaJogador>(`SELECT player_key, nome, correct, answered, finished_at, first_answer_at FROM duel_players WHERE duel_id = $1 ORDER BY joined_at`, [duelo.id]),
     pool.query(`SELECT name FROM "user" WHERE id = $1`, [duelo.creator_id]),
-    pool.query(
-      `SELECT q.id, q.statement, o.id AS oid, o.body, o.position FROM questions q JOIN question_options o ON o.question_id = q.id WHERE q.id = ANY($1) AND o.body IS NOT NULL ORDER BY o.position`,
-      [duelo.question_ids],
-    ),
+    duelo.subject_id ? pool.query(`SELECT name FROM library_subjects WHERE id = $1`, [duelo.subject_id]) : Promise.resolve({ rows: [] as { name: string }[] }),
   ])
-  const porQuestao = new Map<string, QuestaoDuelo>()
-  for (const r of ops.rows) {
-    const q = porQuestao.get(r.id as string) ?? { id: r.id as string, enunciado: r.statement as string, opcoes: [] }
-    q.opcoes.push({ id: r.oid as string, texto: r.body as string })
-    porQuestao.set(q.id, q)
-  }
-  const meu = jogadores.rows.find((j) => j.player_key === chave)
+  const jogadores = jogadoresRes.rows
+  const meu = chave ? jogadores.find((j) => j.player_key === chave) : undefined
+  const outro = jogadores.find((j) => j !== meu && (meu ? true : j.player_key === duelo.creator_id))
+  const agora = Date.now()
+  const total = duelo.question_ids.length
+  const todosTerminaram = jogadores.length >= 2 && jogadores.every((j) => j.finished_at)
+  let fase: FaseDuelo
+  if (todosTerminaram) fase = 'terminado'
+  else if (new Date(duelo.expires_at).getTime() < agora) fase = 'expirado'
+  else if (!duelo.inicia_em || jogadores.length < 2) fase = 'espera'
+  else if (new Date(duelo.inicia_em).getTime() > agora) fase = 'contagem'
+  else fase = 'a_jogar'
+
+  let questoes: QuestaoDuelo[] = []
+  // As questões só saem para quem já é jogador, e só depois do início: o criador não as vê antes de o adversário chegar.
+  if (meu && fase === 'a_jogar') questoes = await carregarQuestoes(duelo.question_ids)
+
   return {
     token: duelo.token,
-    expirado: new Date(duelo.expires_at).getTime() < Date.now(),
+    fase,
+    sou: !meu ? 'visitante' : meu.player_key === duelo.creator_id ? 'criador' : 'adversario',
+    config: { disciplinaId: duelo.subject_id, disciplina: (disciplina.rows[0]?.name as string | undefined) ?? null, total, modo: duelo.modo, segundos: duelo.segundos_por_questao },
     criadorNome: primeiroNome(criador.rows[0]?.name),
-    questoes: duelo.question_ids.map((id) => porQuestao.get(id)).filter((q): q is QuestaoDuelo => Boolean(q)),
-    eu: meu ? { respondidas: meu.answered as number, certas: meu.correct as number, terminou: Boolean(meu.finished_at) } : null,
-    jogadores: jogadores.rows.map((j) => ({ nome: j.nome as string, certas: j.correct as number, respondidas: j.answered as number, terminou: Boolean(j.finished_at), eu: j.player_key === chave })),
+    agora: new Date(agora).toISOString(),
+    iniciaEm: duelo.inicia_em ? new Date(duelo.inicia_em).toISOString() : null,
+    questoes,
+    eu: meu ? { nome: meu.nome, respondidas: meu.answered, certas: meu.correct, terminou: Boolean(meu.finished_at), tempoMs: tempoDe(meu) } : null,
+    adversario: outro ? { nome: outro.nome, respondidas: outro.answered, certas: outro.correct, terminou: Boolean(outro.finished_at), tempoMs: tempoDe(outro) } : null,
   }
 }
 
-export type ResultadoEntrada = { ok: true } | { ok: false; motivo: 'nao_existe' | 'expirou' | 'cheio' }
+async function carregarQuestoes(ids: string[]): Promise<QuestaoDuelo[]> {
+  const [q, ops, media] = await Promise.all([
+    pool.query(`SELECT q.id, q.statement, s.name AS subject FROM questions q JOIN library_subjects s ON s.id = q.subject_id WHERE q.id = ANY($1::text[])`, [ids]),
+    pool.query(
+      `SELECT o.id, o.question_id, o.position, o.body, m.url, m.alt_text, m.caption, m.width, m.height
+       FROM question_options o LEFT JOIN question_media m ON m.id = o.media_id WHERE o.question_id = ANY($1::text[]) ORDER BY o.position`,
+      [ids],
+    ),
+    pool.query(
+      `SELECT l.question_id, m.url, m.alt_text, m.caption, m.width, m.height FROM question_media_links l JOIN question_media m ON m.id = l.media_id
+       WHERE l.question_id = ANY($1::text[]) AND l.usage = 'statement' ORDER BY l.position`,
+      [ids],
+    ),
+  ])
+  const porId = new Map(q.rows.map((r) => [r.id as string, r]))
+  return ids.flatMap((id) => {
+    const r = porId.get(id)
+    if (!r) return []
+    return [{
+      id,
+      disciplina: r.subject as string,
+      enunciado: r.statement as string,
+      imagens: media.rows.filter((m) => m.question_id === id).map(toImage),
+      opcoes: ops.rows.filter((o) => o.question_id === id).map((o) => ({ id: o.id as string, body: (o.body as string | null) ?? null, image: o.url ? toImage(o) : null })),
+    }]
+  })
+}
 
-/** Entra no duelo (máx. 2 jogadores). Utilizador com conta que não é o criador fica registado como convidado de quem o convidou. */
+export type ResultadoEntrada = { ok: true } | { ok: false; motivo: 'nao_existe' | 'expirou' | 'cheio' | 'proprio' }
+
+/** O adversário entra (máx. 2 jogadores). Nunca o próprio criador. Entrar é o que desbloqueia as questões. */
 export async function entrarNoDuelo(token: string, chave: string, nome: string, userId: string | null): Promise<ResultadoEntrada> {
   const duelo = await lerDuelo(token)
   if (!duelo) return { ok: false, motivo: 'nao_existe' }
+  if (chave === duelo.creator_id) return { ok: false, motivo: 'proprio' }
   if (new Date(duelo.expires_at).getTime() < Date.now()) return { ok: false, motivo: 'expirou' }
   const cliente = await pool.connect()
   try {
@@ -105,7 +167,11 @@ export async function entrarNoDuelo(token: string, chave: string, nome: string, 
       await cliente.query('ROLLBACK')
       return { ok: false, motivo: 'cheio' }
     }
-    if (!ja) await cliente.query(`INSERT INTO duel_players (duel_id, player_key, user_id, nome) VALUES ($1, $2, $3, $4)`, [duelo.id, chave, userId, nome.trim().slice(0, 40) || 'Convidado'])
+    if (!ja) {
+      await cliente.query(`INSERT INTO duel_players (duel_id, player_key, user_id, nome) VALUES ($1, $2, $3, $4)`, [duelo.id, chave, userId, nome.trim().slice(0, 40) || 'Convidado'])
+      // Tempo real: contagem de 5 s para os dois. Assíncrono: começa já, cada um joga quando puder.
+      await cliente.query(`UPDATE duels SET inicia_em = now() + ($2::int * interval '1 millisecond') WHERE id = $1`, [duelo.id, duelo.modo === 'tempo_real' ? CONTAGEM_MS : 0])
+    }
     await cliente.query('COMMIT')
   } catch (erro) {
     await cliente.query('ROLLBACK').catch(() => undefined)
@@ -113,12 +179,13 @@ export async function entrarNoDuelo(token: string, chave: string, nome: string, 
   } finally {
     cliente.release()
   }
-  if (userId && userId !== duelo.creator_id) await registarConvite(userId, duelo.creator_id, duelo.id)
+  if (userId) await registarConvite(userId, duelo.creator_id, duelo.id)
   return { ok: true }
 }
 
 /** Associa um convidado novo a quem o convidou. Só conta quem ainda não tinha respondido a nada (conta nova). */
 export async function registarConvite(inviteeId: string, inviterId: string, duelId: string) {
+  if (inviteeId === inviterId) return
   await pool.query(
     `INSERT INTO duel_referrals (invitee_id, inviter_id, duel_id)
      SELECT $1, $2, $3 WHERE NOT EXISTS (SELECT 1 FROM attempt_items i JOIN attempts a ON a.id = i.attempt_id WHERE a.user_id = $1 AND i.answered_at IS NOT NULL)
@@ -127,33 +194,36 @@ export async function registarConvite(inviteeId: string, inviterId: string, duel
   )
 }
 
-/** Verifica a resposta no servidor e guarda-a. A posição já respondida não se repete. */
-export async function responderDuelo(token: string, chave: string, posicao: number, opcaoId: string): Promise<{ certa: boolean; opcaoCertaId: string; terminou: boolean } | null> {
+/** Verifica a resposta no servidor. `opcaoId` nulo = acabou o tempo (conta como errada). A posição já respondida não se repete. */
+export async function responderDuelo(token: string, chave: string, posicao: number, opcaoId: string | null): Promise<{ certa: boolean; opcaoCertaId: string; terminou: boolean } | null> {
   const duelo = await lerDuelo(token)
-  if (!duelo || new Date(duelo.expires_at).getTime() < Date.now()) return null
+  if (!duelo || !duelo.inicia_em || new Date(duelo.inicia_em).getTime() > Date.now() || new Date(duelo.expires_at).getTime() < Date.now()) return null
+  const jogadores = (await pool.query(`SELECT player_key FROM duel_players WHERE duel_id = $1`, [duelo.id])).rows
+  if (jogadores.length < 2 || !jogadores.some((j) => j.player_key === chave)) return null
   const questaoId = Number.isInteger(posicao) ? duelo.question_ids[posicao] : undefined
   if (!questaoId) return null
   const opcoes = (await pool.query(`SELECT id, is_correct FROM question_options WHERE question_id = $1`, [questaoId])).rows
-  const escolhida = opcoes.find((o) => o.id === opcaoId)
   const certaOpcao = opcoes.find((o) => o.is_correct)
-  if (!escolhida || !certaOpcao) return null
-  const certa = Boolean(escolhida.is_correct)
+  const escolhida = opcaoId === null ? null : opcoes.find((o) => o.id === opcaoId)
+  if (!certaOpcao || (opcaoId !== null && !escolhida)) return null
+  const certa = Boolean(escolhida?.is_correct)
+  const total = duelo.question_ids.length
   const atualizado = await pool.query(
     `UPDATE duel_players SET answers = answers || jsonb_build_object($3::text, jsonb_build_object('option', $4::text, 'ok', $5::boolean)),
-            answered = answered + 1, correct = correct + $6,
-            finished_at = CASE WHEN answered + 1 >= $7 THEN now() ELSE finished_at END
+            answered = answered + 1, correct = correct + $6::int, first_answer_at = COALESCE(first_answer_at, now()),
+            finished_at = CASE WHEN answered + 1 >= $7::int THEN now() ELSE finished_at END
      WHERE duel_id = $1 AND player_key = $2 AND NOT (answers ? $3::text) RETURNING finished_at`,
-    [duelo.id, chave, String(posicao), opcaoId, certa, certa ? 1 : 0, QUESTOES_DUELO],
+    [duelo.id, chave, String(posicao), opcaoId, certa, certa ? 1 : 0, total],
   )
   if (atualizado.rowCount === 0) return null
   return { certa, opcaoCertaId: certaOpcao.id as string, terminou: Boolean(atualizado.rows[0].finished_at) }
 }
 
-export type DueloResumo = { token: string; contra: string | null; minhas: number; deles: number | null; estado: 'a_jogar' | 'espera' | 'ganho' | 'perdido' | 'empate' | 'expirado' }
+export type DueloResumo = { token: string; contra: string | null; minhas: number; deles: number | null; total: number; estado: 'espera' | 'a_jogar' | 'aguarda' | 'ganho' | 'perdido' | 'empate' | 'expirado' }
 
 export async function meusDuelos(userId: string): Promise<DueloResumo[]> {
   const { rows } = await pool.query(
-    `SELECT d.token, d.expires_at, me.correct AS minhas, me.finished_at AS meu_fim, op.nome AS contra, op.correct AS deles, op.finished_at AS fim_deles
+    `SELECT d.token, d.expires_at, d.inicia_em, array_length(d.question_ids, 1) AS total, me.correct AS minhas, me.finished_at AS meu_fim, op.nome AS contra, op.correct AS deles, op.finished_at AS fim_deles
      FROM duel_players me JOIN duels d ON d.id = me.duel_id
      LEFT JOIN duel_players op ON op.duel_id = d.id AND op.player_key <> me.player_key
      WHERE me.player_key = $1 ORDER BY d.created_at DESC LIMIT 15`,
@@ -161,11 +231,12 @@ export async function meusDuelos(userId: string): Promise<DueloResumo[]> {
   )
   return rows.map((r) => {
     const expirado = new Date(r.expires_at).getTime() < Date.now()
-    let estado: DueloResumo['estado'] = 'a_jogar'
+    let estado: DueloResumo['estado']
     if (r.meu_fim && r.fim_deles) estado = r.minhas > r.deles ? 'ganho' : r.minhas < r.deles ? 'perdido' : 'empate'
-    else if (r.meu_fim) estado = expirado ? 'expirado' : 'espera'
     else if (expirado) estado = 'expirado'
-    return { token: r.token as string, contra: (r.contra as string | null) ?? null, minhas: r.minhas as number, deles: r.fim_deles ? (r.deles as number) : null, estado }
+    else if (!r.contra) estado = 'espera'
+    else estado = r.meu_fim ? 'aguarda' : 'a_jogar'
+    return { token: r.token as string, contra: (r.contra as string | null) ?? null, minhas: r.minhas as number, deles: r.fim_deles ? (r.deles as number) : null, total: r.total as number, estado }
   })
 }
 
@@ -187,9 +258,9 @@ export async function atribuirPremiosDeConvite(userId: string): Promise<number> 
   try {
     await cliente.query('BEGIN')
     await cliente.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`convite:${userId}`])
-    const dados = (await cliente.query(`SELECT count(*)::int AS n FROM access_grants WHERE user_id = $1 AND source = 'convite'`, [userId])).rows[0]
-    const devidos = Math.floor(contam / AMIGOS_PARA_PRO) - (dados?.n ?? 0)
-    let dados_dias = 0
+    const ja = (await cliente.query(`SELECT count(*)::int AS n FROM access_grants WHERE user_id = $1 AND source = 'convite'`, [userId])).rows[0]
+    const devidos = Math.floor(contam / AMIGOS_PARA_PRO) - (ja?.n ?? 0)
+    let dias = 0
     for (let k = 0; k < devidos; k++) {
       const agora = new Date()
       const sub = (await cliente.query(`SELECT current_period_end FROM subscriptions WHERE user_id = $1 FOR UPDATE`, [userId])).rows[0]
@@ -202,10 +273,10 @@ export async function atribuirPremiosDeConvite(userId: string): Promise<number> 
         [userId, `convite_${Date.now()}_${k}`, fim],
       )
       await cliente.query(`INSERT INTO access_grants (id, user_id, kind, source, days, ends_at) VALUES ($1, $2, 'pro', 'convite', $3, $4)`, [`grant_${randomUUID()}`, userId, DIAS_PRO_CONVITE, fim])
-      dados_dias += DIAS_PRO_CONVITE
+      dias += DIAS_PRO_CONVITE
     }
     await cliente.query('COMMIT')
-    return dados_dias
+    return dias
   } catch (erro) {
     await cliente.query('ROLLBACK').catch(() => undefined)
     console.error('[DUELO] prémios', erro)
